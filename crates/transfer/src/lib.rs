@@ -113,12 +113,13 @@ pub async fn hash_file(path: &Path) -> io::Result<[u8; 32]> {
 
 /// Stream `path` starting at `offset` into `w`, followed by the 32-byte hash of
 /// the whole file. `on_progress` is called with the number of bytes sent so far
-/// (counting from `offset`). Returns the hash.
+/// (counting from `offset`); returning `false` cancels the transfer with
+/// [`io::ErrorKind::Interrupted`]. Returns the hash.
 pub async fn send_file<W>(
     path: &Path,
     offset: u64,
     w: &mut W,
-    mut on_progress: impl FnMut(u64),
+    mut on_progress: impl FnMut(u64) -> bool,
 ) -> io::Result<[u8; 32]>
 where
     W: AsyncWrite + Unpin,
@@ -153,7 +154,9 @@ where
         w.write_all(&buf[..want]).await?;
         remaining -= want as u64;
         sent += want as u64;
-        on_progress(sent);
+        if !on_progress(sent) {
+            return Err(io::Error::new(io::ErrorKind::Interrupted, "transfer cancelled"));
+        }
     }
     let digest: [u8; 32] = h.finalize().into();
     w.write_all(&digest).await?;
@@ -199,6 +202,43 @@ impl Receiver {
         self.received == self.size
     }
 
+    /// Read the next piece of file data from `r`. Returns `Ok(None)` once the
+    /// whole file has been received; then call [`Self::finish`].
+    pub async fn next_chunk<R>(&mut self, r: &mut R, buf: &mut [u8]) -> io::Result<Option<usize>>
+    where
+        R: AsyncRead + Unpin,
+    {
+        if self.received >= self.size {
+            return Ok(None);
+        }
+        let want = (self.size - self.received).min(buf.len() as u64) as usize;
+        let n = r.read(&mut buf[..want]).await?;
+        if n == 0 {
+            return Err(io::Error::new(
+                io::ErrorKind::UnexpectedEof,
+                "stream ended before file was complete",
+            ));
+        }
+        self.hasher.update(&buf[..n]);
+        self.received += n as u64;
+        Ok(Some(n))
+    }
+
+    /// Read the trailer hash and compare it with what was received.
+    pub async fn finish<R>(&mut self, r: &mut R) -> io::Result<Verify>
+    where
+        R: AsyncRead + Unpin,
+    {
+        let mut expected = [0u8; 32];
+        r.read_exact(&mut expected).await?;
+        let actual: [u8; 32] = self.hasher.clone().finalize().into();
+        Ok(if actual == expected {
+            Verify::Ok(actual)
+        } else {
+            Verify::Mismatch { expected, actual }
+        })
+    }
+
     /// Read file bytes from `r` (which must start at [`Self::offset`]) and pass
     /// them to `sink`, then read and check the trailer hash.
     ///
@@ -210,27 +250,10 @@ impl Receiver {
         F: FnMut(&[u8]) -> io::Result<()>,
     {
         let mut buf = vec![0u8; CHUNK_SIZE];
-        while self.received < self.size {
-            let want = (self.size - self.received).min(buf.len() as u64) as usize;
-            let n = r.read(&mut buf[..want]).await?;
-            if n == 0 {
-                return Err(io::Error::new(
-                    io::ErrorKind::UnexpectedEof,
-                    "stream ended before file was complete",
-                ));
-            }
+        while let Some(n) = self.next_chunk(r, &mut buf).await? {
             sink(&buf[..n])?;
-            self.hasher.update(&buf[..n]);
-            self.received += n as u64;
         }
-        let mut expected = [0u8; 32];
-        r.read_exact(&mut expected).await?;
-        let actual: [u8; 32] = self.hasher.clone().finalize().into();
-        Ok(if actual == expected {
-            Verify::Ok(actual)
-        } else {
-            Verify::Mismatch { expected, actual }
-        })
+        self.finish(r).await
     }
 }
 
@@ -291,7 +314,7 @@ mod tests {
         let p = write_file(d.path(), "f.bin", CHUNK_SIZE * 3 + 123);
         let size = std::fs::metadata(&p).unwrap().len();
         let (mut a, mut b) = duplex(64 * 1024);
-        let sender = tokio::spawn(async move { send_file(&p, 0, &mut a, |_| {}).await });
+        let sender = tokio::spawn(async move { send_file(&p, 0, &mut a, |_| true).await });
         let mut rx = Receiver::new(size);
         let mut got = Vec::new();
         let v = rx
@@ -332,7 +355,7 @@ mod tests {
         let (mut a, mut b) = duplex(64 * 1024);
         let off = rx.offset();
         let p2 = p.clone();
-        let sender = tokio::spawn(async move { send_file(&p2, off, &mut a, |_| {}).await });
+        let sender = tokio::spawn(async move { send_file(&p2, off, &mut a, |_| true).await });
         let v = rx
             .receive(&mut b, |c| {
                 got.extend_from_slice(c);
@@ -357,6 +380,18 @@ mod tests {
         let mut r: &[u8] = &wire;
         let v = rx.receive(&mut r, |_| Ok(())).await.unwrap();
         assert!(matches!(v, Verify::Mismatch { .. }));
+    }
+
+    #[tokio::test]
+    async fn sender_can_cancel() {
+        let d = tempfile::tempdir().unwrap();
+        let p = write_file(d.path(), "f.bin", CHUNK_SIZE * 4);
+        let mut sink = Vec::new();
+        let err = send_file(&p, 0, &mut sink, |sent| sent < CHUNK_SIZE as u64 * 2)
+            .await
+            .unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::Interrupted);
+        assert_eq!(sink.len(), CHUNK_SIZE * 2);
     }
 
     #[test]
