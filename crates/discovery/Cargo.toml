@@ -1,0 +1,15 @@
+[package]
+name = "sharedesk-discovery"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "LAN device discovery (mDNS/DNS-SD + UDP broadcast fallback)"
+
+[dependencies]
+serde.workspace = true
+postcard.workspace = true
+tokio.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+mdns-sd.workspace = true
+if-addrs.workspace = true

@@ -1,0 +1,32 @@
+[package]
+name = "sharedesk-clipboard"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Windows clipboard sync incl. delayed-rendering virtual files"
+
+[dependencies]
+sharedesk-core.workspace = true
+tracing.workspace = true
+parking_lot.workspace = true
+sha2.workspace = true
+anyhow.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-core.workspace = true
+windows = { workspace = true, features = [
+  "implement",
+  "Win32_Foundation",
+  "Win32_System_Com",
+  "Win32_System_Com_StructuredStorage",
+  "Win32_System_Ole",
+  "Win32_System_Memory",
+  "Win32_System_DataExchange",
+  "Win32_System_SystemServices",
+  "Win32_UI_Shell",
+  "Win32_UI_Shell_Common",
+  "Win32_UI_WindowsAndMessaging",
+  "Win32_Graphics_Gdi",
+  "Win32_System_LibraryLoader",
+  "Win32_Storage_FileSystem",
+] }
