@@ -1,5 +1,27 @@
 // Shared UI state, filled from Rust.
 
+// One monitor, in fractions (0..1) of its machine's whole desktop.
+export struct ScreenBox {
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+    label: string,
+    // this edge of the monitor is where the cursor crosses to another PC
+    link-left: bool,
+    link-right: bool,
+    link-top: bool,
+    link-bottom: bool,
+}
+
+// Sides of this PC that already have a device placed.
+export struct UsedSides {
+    left: bool,
+    right: bool,
+    top: bool,
+    bottom: bool,
+}
+
 export struct PeerRow {
     id: string,
     name: string,
@@ -15,6 +37,9 @@ export struct PeerRow {
     address: string,
     pairing: bool,
     is-controlled: bool,
+    screens: [ScreenBox],
+    // desktop width / height
+    aspect: float,
 }
 
 export struct TransferRow {
@@ -38,8 +63,10 @@ export global App {
     in property <string> fingerprint;
     in property <string> address;
     in property <string> app-version;
-    in property <int> screen-w: 1920;
-    in property <int> screen-h: 1080;
+    // this PC's monitors as arranged in Windows display settings
+    in property <[ScreenBox]> local-screens;
+    in property <float> local-aspect: 1.78;
+    in property <UsedSides> used-sides;
 
     // live state
     in property <string> controlling;

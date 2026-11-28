@@ -428,6 +428,11 @@ impl Node {
         self.s.peer_infos()
     }
 
+    /// This machine's monitors (as last detected).
+    pub fn local_screens(&self) -> Vec<Monitor> {
+        self.s.screens.read().clone()
+    }
+
     /// Dial a device by address (manual "add by IP").
     pub fn connect_to(&self, addr: SocketAddr) {
         let s = self.s.clone();

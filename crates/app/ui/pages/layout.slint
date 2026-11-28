@@ -1,6 +1,78 @@
 import { Theme, I18n } from "../theme.slint";
-import { App, PeerRow } from "../state.slint";
+import { App, PeerRow, ScreenBox } from "../state.slint";
 import { Sticker, SubHeading, Title, Body, Small, HRule, VRule } from "../components.slint";
+
+// A machine's monitors as arranged in its display settings, scaled to fit
+// (letterboxed) and centred. Thick black bars mark the edges the cursor
+// crosses to reach another PC.
+component Screens inherits Rectangle {
+    in property <[ScreenBox]> boxes;
+    in property <float> aspect: 1.78;
+    in property <color> fill;
+    property <float> ratio: max(aspect, 0.1);
+    property <length> dw: min(self.width, self.height * ratio);
+    property <length> dh: dw / ratio;
+    property <length> ox: (self.width - dw) / 2;
+    property <length> oy: (self.height - dh) / 2;
+    for b in root.boxes: Rectangle {
+        x: root.ox + root.dw * b.x;
+        y: root.oy + root.dh * b.y;
+        width: root.dw * b.w;
+        height: root.dh * b.h;
+        background: root.fill;
+        border-width: Theme.rule;
+        border-color: Theme.ink;
+        Small {
+            x: Theme.s1;
+            width: parent.width - 2 * Theme.s1;
+            y: parent.height - self.height - Theme.s1;
+            text: b.label;
+            color: Theme.ink;
+            horizontal-alignment: center;
+            wrap: no-wrap;
+            overflow: elide;
+        }
+        if b.link-left: Rectangle {
+            x: 0;
+            width: Theme.link-bar;
+            background: Theme.ink;
+        }
+        if b.link-right: Rectangle {
+            x: parent.width - self.width;
+            width: Theme.link-bar;
+            background: Theme.ink;
+        }
+        if b.link-top: Rectangle {
+            y: 0;
+            height: Theme.link-bar;
+            background: Theme.ink;
+        }
+        if b.link-bottom: Rectangle {
+            y: parent.height - self.height;
+            height: Theme.link-bar;
+            background: Theme.ink;
+        }
+    }
+}
+
+// Device name + one line of status under a tile.
+component Caption inherits VerticalLayout {
+    in property <string> name;
+    in property <string> note;
+    alignment: start;
+    spacing: Theme.zero;
+    Title {
+        text: root.name;
+        horizontal-alignment: center;
+        wrap: no-wrap;
+        overflow: elide;
+    }
+    Small {
+        text: root.note;
+        horizontal-alignment: center;
+        color: Theme.ink-soft;
+    }
+}
 
 // Drag paired devices around this PC to say where their screens are.
 export component LayoutPage inherits Rectangle {
@@ -15,8 +87,8 @@ export component LayoutPage inherits Rectangle {
                 SubHeading { text: I18n.t("Bố cục màn hình", "Screen layout"); }
                 Small {
                     text: I18n.t(
-                        "Kéo máy kia sang trái, phải, trên hoặc dưới máy này. Chuột đi qua cạnh tương ứng sẽ sang máy đó. Thả vào giữa để bỏ khỏi bố cục.",
-                        "Drag the other PC to the left, right, top or bottom of this one. The cursor crosses that edge to reach it. Drop it in the middle to remove it.");
+                        "Kéo máy kia sang trái, phải, trên hoặc dưới máy này. Vạch đen đậm là cạnh chuột đi qua để sang máy đó. Thả vào giữa để bỏ khỏi bố cục.",
+                        "Drag the other PC to the left, right, top or bottom of this one. The thick black edge is where the cursor crosses to reach it. Drop it in the middle to remove it.");
                 }
             }
         }
@@ -27,8 +99,16 @@ export component LayoutPage inherits Rectangle {
             property <length> tile-w: Theme.layout-tile-w;
             property <length> tile-h: Theme.layout-tile-h;
             property <length> gap: Theme.s4;
+            // vertical gap leaves room for the caption under a tile
+            property <length> vgap: Theme.layout-caption + Theme.s3;
+            // this PC is as wide as its monitors (several side by side)
+            property <length> me-w: max(tile-w, min(tile-h * App.local-aspect, 3 * tile-w));
             property <length> cx: self.width / 2;
-            property <length> cy: self.height / 2;
+            property <length> cy: (self.height - Theme.layout-caption) / 2;
+            property <length> left-x: cx - me-w / 2 - gap - tile-w;
+            property <length> right-x: cx + me-w / 2 + gap;
+            property <length> top-y: cy - tile-h / 2 - vgap - tile-h;
+            property <length> bottom-y: cy + tile-h / 2 + vgap;
 
             // drop zones
             for z in [
@@ -37,13 +117,17 @@ export component LayoutPage inherits Rectangle {
                 { side: "top", label: I18n.t("Trên", "Top") },
                 { side: "bottom", label: I18n.t("Dưới", "Bottom") },
             ]: Rectangle {
+                visible: !(z.side == "left" ? App.used-sides.left
+                    : z.side == "right" ? App.used-sides.right
+                    : z.side == "top" ? App.used-sides.top
+                    : App.used-sides.bottom);
                 width: canvas.tile-w;
                 height: canvas.tile-h;
-                x: z.side == "left" ? canvas.cx - 1.5 * canvas.tile-w - canvas.gap
-                    : z.side == "right" ? canvas.cx + 0.5 * canvas.tile-w + canvas.gap
+                x: z.side == "left" ? canvas.left-x
+                    : z.side == "right" ? canvas.right-x
                     : canvas.cx - canvas.tile-w / 2;
-                y: z.side == "top" ? canvas.cy - 1.5 * canvas.tile-h - canvas.gap
-                    : z.side == "bottom" ? canvas.cy + 0.5 * canvas.tile-h + canvas.gap
+                y: z.side == "top" ? canvas.top-y
+                    : z.side == "bottom" ? canvas.bottom-y
                     : canvas.cy - canvas.tile-h / 2;
                 border-width: Theme.rule;
                 border-color: Theme.ink-soft;
@@ -57,26 +141,22 @@ export component LayoutPage inherits Rectangle {
 
             // this PC
             Rectangle {
-                width: canvas.tile-w;
+                width: canvas.me-w;
                 height: canvas.tile-h;
                 x: canvas.cx - self.width / 2;
                 y: canvas.cy - self.height / 2;
-                background: Theme.pink;
-                border-width: Theme.rule;
-                border-color: Theme.ink;
-                border-radius: Theme.radius;
-                VerticalLayout {
-                    alignment: center;
-                    spacing: Theme.s1;
-                    Title {
-                        text: App.device-name;
-                        horizontal-alignment: center;
-                    }
-                    Small {
-                        text: App.screen-w + " × " + App.screen-h;
-                        horizontal-alignment: center;
-                        color: Theme.ink;
-                    }
+                Screens {
+                    boxes: App.local-screens;
+                    aspect: App.local-aspect;
+                    fill: Theme.pink;
+                }
+                Caption {
+                    y: parent.height + Theme.s2;
+                    height: Theme.layout-caption;
+                    name: App.device-name;
+                    note: App.local-screens.length > 1
+                        ? I18n.t("Máy này · " + App.local-screens.length + " màn hình", "This PC · " + App.local-screens.length + " screens")
+                        : I18n.t("Máy này", "This PC");
                 }
             }
 
@@ -85,48 +165,41 @@ export component LayoutPage inherits Rectangle {
                 property <length> dx;
                 property <length> dy;
                 property <bool> dragging: ta.pressed;
-                property <length> home-x: p.side == "left" ? canvas.cx - 1.5 * canvas.tile-w - canvas.gap
-                    : p.side == "right" ? canvas.cx + 0.5 * canvas.tile-w + canvas.gap
+                property <bool> lifted: dragging || ta.has-hover;
+                property <length> home-x: p.side == "left" ? canvas.left-x
+                    : p.side == "right" ? canvas.right-x
                     : p.side == "none" ? Theme.s4 + i * (canvas.tile-w + Theme.s3)
                     : canvas.cx - canvas.tile-w / 2;
-                property <length> home-y: p.side == "top" ? canvas.cy - 1.5 * canvas.tile-h - canvas.gap
-                    : p.side == "bottom" ? canvas.cy + 0.5 * canvas.tile-h + canvas.gap
-                    : p.side == "none" ? canvas.height - canvas.tile-h - Theme.s4
+                property <length> home-y: p.side == "top" ? canvas.top-y
+                    : p.side == "bottom" ? canvas.bottom-y
+                    : p.side == "none" ? canvas.height - canvas.tile-h - Theme.layout-caption - Theme.s3
                     : canvas.cy - canvas.tile-h / 2;
                 width: canvas.tile-w;
                 height: canvas.tile-h;
-                x: home-x + dx;
-                y: home-y + dy;
+                x: home-x + dx - (lifted ? Theme.lift : Theme.zero);
+                y: home-y + dy - (lifted ? Theme.lift : Theme.zero);
                 z: dragging ? 10 : 1;
 
                 Rectangle {
-                    x: Theme.shadow-offset;
-                    y: Theme.shadow-offset;
-                    width: parent.width;
-                    height: parent.height;
-                    background: Theme.ink;
-                    border-radius: Theme.radius;
-                    visible: tile.dragging || ta.has-hover;
-                }
-                Rectangle {
-                    background: Theme.yellow;
+                    visible: tile.lifted;
+                    x: -Theme.s1;
+                    y: -Theme.s1;
+                    width: parent.width + 2 * Theme.s1;
+                    height: parent.height + 2 * Theme.s1;
                     border-width: Theme.rule;
                     border-color: Theme.ink;
                     border-radius: Theme.radius;
-                    VerticalLayout {
-                        alignment: center;
-                        spacing: Theme.s1;
-                        padding: Theme.s2;
-                        Title {
-                            text: p.name;
-                            horizontal-alignment: center;
-                        }
-                        Small {
-                            text: p.status == "online" ? I18n.t("Đã kết nối", "Connected") : I18n.t("Ngoại tuyến", "Offline");
-                            horizontal-alignment: center;
-                            color: Theme.ink;
-                        }
-                    }
+                }
+                Screens {
+                    boxes: p.screens;
+                    aspect: p.aspect;
+                    fill: Theme.yellow;
+                }
+                Caption {
+                    y: parent.height + Theme.s2;
+                    height: Theme.layout-caption;
+                    name: p.name;
+                    note: p.status == "online" ? I18n.t("Đã kết nối", "Connected") : I18n.t("Ngoại tuyến", "Offline");
                 }
                 ta := TouchArea {
                     mouse-cursor: self.pressed ? grabbing : grab;
@@ -137,11 +210,15 @@ export component LayoutPage inherits Rectangle {
                     pointer-event(e) => {
                         if (e.kind == PointerEventKind.up) {
                             // Which side of this PC did the tile land on?
+                            // Distances are measured in units of the gap to
+                            // each drop zone, so a wide PC still works.
                             let mx = tile.x + tile.width / 2 - canvas.cx;
                             let my = tile.y + tile.height / 2 - canvas.cy;
-                            let inside = abs(mx) < canvas.tile-w / 2 && abs(my) < canvas.tile-h / 2;
+                            let inside = abs(mx) < canvas.me-w / 2 && abs(my) < canvas.tile-h / 2;
+                            let reach-x = canvas.me-w / 2 + canvas.gap + canvas.tile-w / 2;
+                            let reach-y = canvas.tile-h + canvas.vgap;
                             let side = inside ? "none"
-                                : abs(mx) / canvas.tile-w > abs(my) / canvas.tile-h
+                                : abs(mx) / reach-x > abs(my) / reach-y
                                     ? (mx < 0 ? "left" : "right")
                                     : (my < 0 ? "top" : "bottom");
                             tile.dx = 0;

@@ -1,7 +1,9 @@
 //! `ShareDesk.exe --screenshots <dir>`: fill the UI with sample data and save
 //! a PNG of every page (used for docs/screenshots and design review).
 
+use crate::ui::{screen_boxes, used_sides_of};
 use crate::{App, AppWindow, I18n, PeerRow, Theme, TransferRow, Util};
+use sharedesk_core::layout::{Monitor, Rect, Side};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -21,6 +23,16 @@ fn peer(id: &str, name: &str, status: &str, paired: bool, side: &str, latency: &
         address: "192.168.1.24".into(),
         pairing: false,
         is_controlled: false,
+        screens: Default::default(),
+        aspect: 16.0 / 9.0,
+    }
+}
+
+fn monitor(left: i32, top: i32, w: i32, h: i32) -> Monitor {
+    Monitor {
+        rect: Rect::new(left, top, left + w, top + h),
+        dpi: 96,
+        primary: left == 0 && top == 0,
     }
 }
 
@@ -30,12 +42,19 @@ fn fill(w: &AppWindow) {
     app.set_fingerprint("7B21-E04C".into());
     app.set_address("192.168.1.10:47810".into());
     app.set_app_version(env!("CARGO_PKG_VERSION").into());
+    // Two monitors here, a laptop on the right, another PC on the left.
+    let (local, aspect) = screen_boxes(
+        &[monitor(0, 0, 2560, 1440), monitor(2560, 180, 1920, 1080)],
+        &[Side::Left, Side::Right],
+    );
+    app.set_local_screens(local);
+    app.set_local_aspect(aspect);
+    app.set_used_sides(used_sides_of(&[Side::Left, Side::Right]));
     let mut laptop = peer("a", "LAPTOP-NAM", "online", true, "right", "4 ms");
-    laptop.is_controlled = false;
-    let paired = vec![
-        laptop,
-        peer("b", "PC-PHONG-KHACH", "waking", true, "left", ""),
-    ];
+    (laptop.screens, laptop.aspect) = screen_boxes(&[monitor(0, 0, 1920, 1200)], &[Side::Left]);
+    let mut living = peer("b", "PC-PHONG-KHACH", "waking", true, "left", "");
+    (living.screens, living.aspect) = screen_boxes(&[], &[Side::Right]);
+    let paired = vec![laptop, living];
     app.set_paired_count(paired.len() as i32);
     app.set_online_count(1);
     app.set_paired_peers(ModelRc::new(VecModel::from(paired)));

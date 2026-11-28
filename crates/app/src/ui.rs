@@ -1,13 +1,13 @@
 //! Glue between the engine and the Slint UI.
 
 use crate::updater::{self, Release};
-use crate::{system, App, AppWindow, I18n, PeerRow, Theme, TransferRow};
+use crate::{system, App, AppWindow, I18n, PeerRow, ScreenBox, Theme, TransferRow, UsedSides};
 use parking_lot::Mutex;
 use sharedesk_core::config::{Language, Paths};
 use sharedesk_core::engine::{
     Event, Node, PeerInfo, PeerStatus, TransferInfo, TransferState, WakeState,
 };
-use sharedesk_core::layout::Side;
+use sharedesk_core::layout::{bounds, Monitor, Rect, Side};
 use sharedesk_core::update::PeerVersion;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel, Weak};
 use std::net::SocketAddr;
@@ -93,7 +93,67 @@ fn version_note(v: PeerVersion, en: bool) -> String {
     }
 }
 
+/// Monitors of one machine for the layout page, scaled to its desktop, with
+/// the outer edges on `links` sides marked as where the cursor crosses.
+/// Returns the boxes and the desktop's width / height.
+pub fn screen_boxes(monitors: &[Monitor], links: &[Side]) -> (ModelRc<ScreenBox>, f32) {
+    let known = !monitors.is_empty();
+    let rects: Vec<Rect> = if known {
+        monitors.iter().map(|m| m.rect).collect()
+    } else {
+        // Not reported yet (offline peer): draw one generic screen.
+        vec![Rect::new(0, 0, 1920, 1080)]
+    };
+    let b = bounds(&rects);
+    let (bw, bh) = (b.width().max(1) as f32, b.height().max(1) as f32);
+    let boxes: Vec<ScreenBox> = rects
+        .iter()
+        .map(|r| ScreenBox {
+            x: (r.left - b.left) as f32 / bw,
+            y: (r.top - b.top) as f32 / bh,
+            w: r.width() as f32 / bw,
+            h: r.height() as f32 / bh,
+            label: if known {
+                format!("{} × {}", r.width(), r.height()).into()
+            } else {
+                SharedString::new()
+            },
+            link_left: links.contains(&Side::Left) && r.left == b.left,
+            link_right: links.contains(&Side::Right) && r.right == b.right,
+            link_top: links.contains(&Side::Top) && r.top == b.top,
+            link_bottom: links.contains(&Side::Bottom) && r.bottom == b.bottom,
+        })
+        .collect();
+    (ModelRc::new(VecModel::from(boxes)), bw / bh)
+}
+
+pub fn used_sides_of(sides: &[Side]) -> UsedSides {
+    UsedSides {
+        left: sides.contains(&Side::Left),
+        right: sides.contains(&Side::Right),
+        top: sides.contains(&Side::Top),
+        bottom: sides.contains(&Side::Bottom),
+    }
+}
+
+fn opposite(s: Side) -> Side {
+    match s {
+        Side::Left => Side::Right,
+        Side::Right => Side::Left,
+        Side::Top => Side::Bottom,
+        Side::Bottom => Side::Top,
+    }
+}
+
 pub fn peer_row(p: &PeerInfo, controlling: Option<&str>, en: bool) -> PeerRow {
+    // The peer's edge facing us is the one the cursor arrives through.
+    let facing: Vec<Side> = p
+        .side
+        .filter(|_| p.paired)
+        .map(opposite)
+        .into_iter()
+        .collect();
+    let (screens, aspect) = screen_boxes(&p.screens, &facing);
     let status = if !p.paired {
         "new"
     } else {
@@ -127,6 +187,8 @@ pub fn peer_row(p: &PeerInfo, controlling: Option<&str>, en: bool) -> PeerRow {
             .into(),
         pairing: p.pairing,
         is_controlled: controlling == Some(p.device_id.as_str()),
+        screens,
+        aspect,
     }
 }
 
@@ -184,6 +246,15 @@ pub fn refresh(w: &AppWindow, node: &Node) {
         .map(|p| peer_row(p, controlling.as_deref(), en))
         .collect();
     app.set_paired_count(paired.len() as i32);
+    let used_sides: Vec<Side> = peers
+        .iter()
+        .filter(|p| p.paired)
+        .filter_map(|p| p.side)
+        .collect();
+    let (local, aspect) = screen_boxes(&node.local_screens(), &used_sides);
+    app.set_local_screens(local);
+    app.set_local_aspect(aspect);
+    app.set_used_sides(used_sides_of(&used_sides));
     app.set_online_count(paired.iter().filter(|p| p.status == "online").count() as i32);
     app.set_paired_peers(ModelRc::new(VecModel::from(paired)));
     app.set_nearby_peers(ModelRc::new(VecModel::from(nearby)));

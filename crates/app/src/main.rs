@@ -177,10 +177,6 @@ fn run_app(
             .map(|ip| format!("{ip}:{}", node.local_addr().port()))
             .collect();
         app.set_address(ips.join("  ·  ").into());
-        if let Some(m) = monitors.first() {
-            app.set_screen_w(m.rect.width());
-            app.set_screen_h(m.rect.height());
-        }
     }
     ui::load_settings(&window, &node);
     if !portable {
