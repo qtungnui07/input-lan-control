@@ -3,6 +3,8 @@ name = "sharedesk-input"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+authors.workspace = true
 description = "Windows low-level input capture (hooks) and injection (SendInput)"
 
 [dependencies]

@@ -3,6 +3,8 @@ name = "sharedesk-discovery"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+authors.workspace = true
 description = "LAN device discovery (mDNS/DNS-SD + UDP broadcast fallback)"
 
 [dependencies]
