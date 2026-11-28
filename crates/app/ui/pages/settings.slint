@@ -16,6 +16,28 @@ component Section inherits Rectangle {
     }
 }
 
+// One option in a row of choices; the selected one is underlined.
+component Choice inherits Rectangle {
+    in property <string> text;
+    in property <bool> selected;
+    callback clicked();
+    width: btn.min-width;
+    height: btn.min-height;
+    btn := SecondaryButton {
+        compact: true;
+        width: parent.width;
+        text: root.text;
+        shadow: Theme.yellow;
+        clicked => { root.clicked(); }
+    }
+    Rectangle {
+        visible: root.selected;
+        y: parent.height + Theme.s1;
+        height: Theme.rule-strong;
+        background: Theme.ink;
+    }
+}
+
 component Labeled inherits VerticalLayout {
     in property <string> label;
     spacing: Theme.s1;
@@ -42,22 +64,34 @@ export component SettingsPage inherits Rectangle {
                             label: I18n.t("Chỉ chuyển qua cạnh màn hình khi giữ phím", "Only cross a screen edge while holding");
                             HorizontalLayout {
                                 spacing: Theme.s2;
-                                for m in ["", "Ctrl", "Shift", "Alt"]: Rectangle {
-                                    width: choice.min-width;
-                                    height: choice.min-height;
-                                    choice := SecondaryButton {
-                                        compact: true;
-                                        width: parent.width;
-                                        text: m == "" ? I18n.t("Không cần", "None") : m;
-                                        shadow: Theme.yellow;
-                                        clicked => { App.set-require-mod = m; }
-                                    }
-                                    Rectangle {
-                                        visible: App.set-require-mod == m;
-                                        y: parent.height + Theme.s1;
-                                        height: Theme.rule-strong;
-                                        background: Theme.ink;
-                                    }
+                                for m in ["", "Ctrl", "Shift", "Alt"]: Choice {
+                                    text: m == "" ? I18n.t("Không cần", "None") : m;
+                                    selected: App.set-require-mod == m;
+                                    clicked => { App.set-require-mod = m; }
+                                }
+                                Rectangle { horizontal-stretch: 1; }
+                            }
+                        }
+                        Labeled {
+                            label: I18n.t("Giữ chuột ở cạnh một lúc mới chuyển", "Keep pushing the edge before switching");
+                            HorizontalLayout {
+                                spacing: Theme.s2;
+                                for v in [0, 150, 300, 500]: Choice {
+                                    text: v == 0 ? I18n.t("Tắt", "Off") : v + " ms";
+                                    selected: App.set-switch-delay == v;
+                                    clicked => { App.set-switch-delay = v; }
+                                }
+                                Rectangle { horizontal-stretch: 1; }
+                            }
+                        }
+                        Labeled {
+                            label: I18n.t("Không chuyển ở góc màn hình (nút Start, nút đóng cửa sổ…)", "Never switch in screen corners (Start button, close buttons…)");
+                            HorizontalLayout {
+                                spacing: Theme.s2;
+                                for v in [0, 24, 48, 96]: Choice {
+                                    text: v == 0 ? I18n.t("Tắt", "Off") : v + " px";
+                                    selected: App.set-dead-corner == v;
+                                    clicked => { App.set-dead-corner = v; }
                                 }
                                 Rectangle { horizontal-stretch: 1; }
                             }

@@ -86,6 +86,8 @@ fn fill(w: &AppWindow) {
     app.set_set_hotkey_game("Ctrl+Alt+G".into());
     app.set_set_clipboard(true);
     app.set_set_block_drag(true);
+    app.set_set_switch_delay(150);
+    app.set_set_dead_corner(24);
     app.set_set_game_auto(true);
     app.set_set_auto_wake(true);
     app.set_set_auto_update(true);

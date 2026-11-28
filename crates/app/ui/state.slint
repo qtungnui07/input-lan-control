@@ -85,6 +85,10 @@ export global App {
     in-out property <bool> set-auto-update;
     in-out property <bool> set-double-push;
     in-out property <bool> set-block-drag;
+    // ms of pushing against the edge before switching (0 = off)
+    in-out property <int> set-switch-delay;
+    // corner size in pixels that never switches (0 = off)
+    in-out property <int> set-dead-corner;
     // "" | "Ctrl" | "Shift" | "Alt"
     in-out property <string> set-require-mod;
     in-out property <string> set-switch-mods;

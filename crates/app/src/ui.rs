@@ -220,6 +220,8 @@ pub fn load_settings(w: &AppWindow, node: &Node) {
     app.set_set_auto_update(c.update.auto_check);
     app.set_set_double_push(c.switching.double_push);
     app.set_set_block_drag(c.switching.block_while_dragging);
+    app.set_set_switch_delay(c.switching.switch_delay_ms as i32);
+    app.set_set_dead_corner(c.switching.dead_corner_px as i32);
     app.set_set_require_mod(c.switching.require_modifier.clone().into());
     app.set_set_switch_mods(c.hotkeys.switch_mods.clone().into());
     app.set_set_hotkey_home(c.hotkeys.home.clone().into());
@@ -548,6 +550,8 @@ fn save_settings(w: &AppWindow, ctx: &Ctx) {
         c.update.auto_check = app.get_set_auto_update();
         c.switching.double_push = app.get_set_double_push();
         c.switching.block_while_dragging = app.get_set_block_drag();
+        c.switching.switch_delay_ms = app.get_set_switch_delay().max(0) as u32;
+        c.switching.dead_corner_px = app.get_set_dead_corner().max(0) as u32;
         c.switching.require_modifier = app.get_set_require_mod().to_string();
         c.hotkeys.switch_mods = app.get_set_switch_mods().trim().to_string();
         c.hotkeys.home = app.get_set_hotkey_home().trim().to_string();
