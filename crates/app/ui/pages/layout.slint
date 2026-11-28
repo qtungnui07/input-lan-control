@@ -24,8 +24,8 @@ export component LayoutPage inherits Rectangle {
         canvas := Rectangle {
             background: Theme.muted;
             vertical-stretch: 1;
-            property <length> tile-w: 200px;
-            property <length> tile-h: 120px;
+            property <length> tile-w: Theme.layout-tile-w;
+            property <length> tile-h: Theme.layout-tile-h;
             property <length> gap: Theme.s4;
             property <length> cx: self.width / 2;
             property <length> cy: self.height / 2;

@@ -27,8 +27,8 @@ component NavBar inherits Rectangle {
                 alignment: center;
                 Image {
                     source: @image-url("icons/logo.svg");
-                    width: 28px;
-                    height: 28px;
+                    width: Theme.logo;
+                    height: Theme.logo;
                 }
             }
             Text {
@@ -108,7 +108,7 @@ component UpdateBanner inherits Rectangle {
                 vertical-alignment: center;
             }
             if App.update-state == "downloading" || App.update-state == "installing": ProgressBar {
-                width: 220px;
+                width: Theme.update-progress-width;
                 value: App.update-progress;
             }
             if App.update-message != "": Small {
@@ -146,7 +146,7 @@ component Dialog inherits Rectangle {
     in property <color> fill: Theme.paper;
     TouchArea { }
     Rectangle {
-        width: min(parent.width - 2 * Theme.s5, 520px);
+        width: min(parent.width - 2 * Theme.s5, Theme.dialog-width);
         height: inner.preferred-height;
         x: (parent.width - self.width) / 2;
         Rectangle {
@@ -172,10 +172,10 @@ component Dialog inherits Rectangle {
 export component AppWindow inherits Window {
     title: "ShareDesk";
     icon: @image-url("icons/logo.svg");
-    min-width: 960px;
-    min-height: 640px;
-    preferred-width: 1180px;
-    preferred-height: 760px;
+    min-width: Theme.window-min-w;
+    min-height: Theme.window-min-h;
+    preferred-width: Theme.window-w;
+    preferred-height: Theme.window-h;
     background: Theme.paper;
     default-font-family: Theme.font;
 
@@ -206,7 +206,7 @@ export component AppWindow inherits Window {
             font-family: Theme.font;
             font-size: Theme.h1 * 1.4;
             font-weight: Theme.w-bold;
-            letter-spacing: 8px;
+            letter-spacing: Theme.pin-letter-spacing;
             color: Theme.ink;
         }
         Body { text: I18n.t("Chỉ nhập nếu bạn đang ghép đôi với máy đó. Mã dùng một lần.", "Only enter it if you are pairing with that PC. The code works once."); }

@@ -271,7 +271,7 @@ export component ProgressBar inherits HorizontalLayout {
             x: Theme.rule;
             y: Theme.rule;
             height: parent.height - 2 * Theme.rule;
-            width: max(0px, (parent.width - 2 * Theme.rule) * clamp(root.value, 0, 1));
+            width: max(Theme.zero, (parent.width - 2 * Theme.rule) * clamp(root.value, 0, 1));
             background: Theme.yellow;
             animate width { duration: Theme.fade-ms; }
         }
@@ -282,7 +282,7 @@ export component ProgressBar inherits HorizontalLayout {
         font-family: Theme.font;
         font-size: Theme.small;
         vertical-alignment: center;
-        min-width: 40px;
+        min-width: Theme.percent-width;
         horizontal-alignment: right;
     }
 }
