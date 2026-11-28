@@ -403,6 +403,20 @@ unsafe fn write_content(c: ClipContent) {
     tracing::debug!("clipboard set from peer ({})", c.kind());
 }
 
+/// Build the virtual-files data object without touching the clipboard
+/// (used by tests that drop it on a folder). Call on an OLE-initialized thread.
+pub fn virtual_files_object(files: RemoteFiles) -> IDataObject {
+    unsafe {
+        let reg = |name: PCWSTR| RegisterClipboardFormatW(name) as u16;
+        let formats = Formats {
+            descriptor: reg(w!("FileGroupDescriptorW")),
+            contents: reg(w!("FileContents")),
+            drop_effect: reg(w!("Preferred DropEffect")),
+        };
+        VirtualFiles::new(files, formats, Box::new(|| {})).into()
+    }
+}
+
 unsafe fn write_files(files: RemoteFiles) {
     let (formats, on_paste) = STATE.with(|s| {
         let s = s.borrow();

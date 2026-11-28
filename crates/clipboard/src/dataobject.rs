@@ -26,6 +26,8 @@ const DV_E_LINDEX: HRESULT = HRESULT(0x8004_0068_u32 as i32);
 const DV_E_TYMED: HRESULT = HRESULT(0x8004_0069_u32 as i32);
 const OLE_E_ADVISENOTSUPPORTED: HRESULT = HRESULT(0x8004_0003_u32 as i32);
 const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
+/// `FD_UNICODE`: names are UTF-16 (Vista+).
+const FD_UNICODE_FLAG: u32 = 0x8000_0000;
 const FILE_ATTRIBUTE_NORMAL: u32 = 0x80;
 
 /// Registered clipboard format ids used by the data object.
@@ -86,7 +88,7 @@ impl VirtualFiles {
             let e = &self.files.entries[idx];
             let name = crate::descriptor_name(&e.rel_path).unwrap_or_default();
             let mut d: FILEDESCRIPTORW = unsafe { std::mem::zeroed() };
-            d.dwFlags = (FD_ATTRIBUTES.0 | FD_PROGRESSUI.0) as u32;
+            d.dwFlags = (FD_ATTRIBUTES.0 | FD_PROGRESSUI.0) as u32 | FD_UNICODE_FLAG;
             d.dwFileAttributes = if e.is_dir {
                 FILE_ATTRIBUTE_DIRECTORY
             } else {
@@ -142,6 +144,12 @@ fn hglobal_medium(h: HGLOBAL) -> STGMEDIUM {
 impl IDataObject_Impl for VirtualFiles_Impl {
     fn GetData(&self, pformatetcin: *const FORMATETC) -> Result<STGMEDIUM> {
         let f = unsafe { pformatetcin.as_ref() }.ok_or_else(|| Error::from(E_FAIL))?;
+        tracing::trace!(
+            "GetData cf={} tymed={} lindex={}",
+            f.cfFormat,
+            f.tymed,
+            f.lindex
+        );
         if f.cfFormat == self.fmt.descriptor {
             if f.tymed & TYMED_HGLOBAL.0 as u32 == 0 {
                 return Err(DV_E_TYMED.into());
@@ -199,6 +207,7 @@ impl IDataObject_Impl for VirtualFiles_Impl {
         let Some(f) = (unsafe { pformatetc.as_ref() }) else {
             return DV_E_FORMATETC;
         };
+        tracing::trace!("QueryGetData cf={} tymed={}", f.cfFormat, f.tymed);
         let ok = self
             .formats()
             .iter()

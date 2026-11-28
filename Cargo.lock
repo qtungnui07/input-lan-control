@@ -4885,6 +4885,7 @@ dependencies = [
  "sharedesk-input",
  "slint",
  "slint-build",
+ "tempfile",
  "tokio",
  "tracing",
  "tracing-appender",
@@ -4903,7 +4904,9 @@ dependencies = [
  "parking_lot",
  "sha2",
  "sharedesk-core",
+ "tempfile",
  "tracing",
+ "tracing-subscriber",
  "windows 0.58.0",
  "windows-core 0.58.0",
 ]
