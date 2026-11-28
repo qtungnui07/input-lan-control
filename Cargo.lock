@@ -4870,7 +4870,7 @@ dependencies = [
 
 [[package]]
 name = "sharedesk-app"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "hex",
@@ -4898,7 +4898,7 @@ dependencies = [
 
 [[package]]
 name = "sharedesk-clipboard"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "parking_lot",
@@ -4913,7 +4913,7 @@ dependencies = [
 
 [[package]]
 name = "sharedesk-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "directories",
@@ -4943,7 +4943,7 @@ dependencies = [
 
 [[package]]
 name = "sharedesk-discovery"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "if-addrs",
@@ -4956,7 +4956,7 @@ dependencies = [
 
 [[package]]
 name = "sharedesk-input"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "parking_lot",
  "sharedesk-core",
@@ -4966,7 +4966,7 @@ dependencies = [
 
 [[package]]
 name = "sharedesk-transfer"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "sha2",
