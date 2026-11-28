@@ -111,7 +111,9 @@ impl Pairing {
             Role::Displayer => Role::Enterer,
             Role::Enterer => Role::Displayer,
         };
-        self.mac(peer_role).verify_slice(peer_tag).map_err(|_| PairError::Confirm)
+        self.mac(peer_role)
+            .verify_slice(peer_tag)
+            .map_err(|_| PairError::Confirm)
     }
 
     fn mac(&self, role: Role) -> Hmac<Sha256> {

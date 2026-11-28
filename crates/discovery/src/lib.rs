@@ -240,7 +240,10 @@ fn start_mdns(
         props.insert("proto".to_string(), me.protocol.to_string());
         props.insert("ver".to_string(), me.app_version.clone());
         // Instance names must be unique; the device id is.
-        let host = format!("sharedesk-{}.local.", &me.device_id[..8.min(me.device_id.len())]);
+        let host = format!(
+            "sharedesk-{}.local.",
+            &me.device_id[..8.min(me.device_id.len())]
+        );
         let info = mdns_sd::ServiceInfo::new(
             SERVICE_TYPE,
             &me.device_id,
@@ -329,8 +332,12 @@ mod tests {
         };
         let (tx_a, mut rx_a) = tokio::sync::mpsc::unbounded_channel();
         let (tx_b, mut rx_b) = tokio::sync::mpsc::unbounded_channel();
-        let _a = start(cfg(47_921, 47_922), ann("device-a", 1111), tx_a).await.unwrap();
-        let _b = start(cfg(47_922, 47_921), ann("device-b", 2222), tx_b).await.unwrap();
+        let _a = start(cfg(47_921, 47_922), ann("device-a", 1111), tx_a)
+            .await
+            .unwrap();
+        let _b = start(cfg(47_922, 47_921), ann("device-b", 2222), tx_b)
+            .await
+            .unwrap();
 
         let seen_by_a = tokio::time::timeout(Duration::from_secs(5), rx_a.recv())
             .await

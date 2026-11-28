@@ -49,7 +49,11 @@ pub enum Msg {
     // --- everything below requires a trusted peer ---
     Screens(Vec<Monitor>),
     /// Control enters the receiver; cursor at (`x`, `y`).
-    Enter { x: i32, y: i32, locks: LockKeys },
+    Enter {
+        x: i32,
+        y: i32,
+        locks: LockKeys,
+    },
     /// Control leaves the receiver; release everything.
     Leave,
     Input(InputEvent),
@@ -68,9 +72,14 @@ pub enum Msg {
         offset: u64,
     },
     /// All files of a transfer were received and verified (or it failed).
-    TransferDone { transfer: u64, ok: bool },
+    TransferDone {
+        transfer: u64,
+        ok: bool,
+    },
     /// Sender (or receiver) cancelled a transfer.
-    TransferCancel { transfer: u64 },
+    TransferCancel {
+        transfer: u64,
+    },
     /// The sender removed this device from its trusted list.
     Forgotten,
 }
@@ -127,7 +136,10 @@ where
     r.read_exact(&mut len).await?;
     let len = u32::from_le_bytes(len) as usize;
     if len > max {
-        return Err(io::Error::new(io::ErrorKind::InvalidData, "frame exceeds limit"));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "frame exceeds limit",
+        ));
     }
     let mut body = vec![0u8; len];
     r.read_exact(&mut body).await?;
@@ -174,7 +186,9 @@ mod tests {
     #[tokio::test]
     async fn oversized_frame_rejected() {
         let mut wire = Vec::new();
-        write_frame(&mut wire, &Msg::PairSpake(vec![0; 100])).await.unwrap();
+        write_frame(&mut wire, &Msg::PairSpake(vec![0; 100]))
+            .await
+            .unwrap();
         let mut r: &[u8] = &wire;
         assert!(read_frame::<_, Msg>(&mut r, 10).await.is_err());
     }

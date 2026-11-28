@@ -104,7 +104,8 @@ mod tests {
         let rx = UdpSocket::bind("127.0.0.1:0").unwrap();
         let tx = UdpSocket::bind("127.0.0.1:0").unwrap();
         let mac = [1, 2, 3, 4, 5, 6];
-        tx.send_to(&magic_packet(mac), rx.local_addr().unwrap()).unwrap();
+        tx.send_to(&magic_packet(mac), rx.local_addr().unwrap())
+            .unwrap();
         let mut buf = [0u8; 200];
         let (n, _) = rx.recv_from(&mut buf).unwrap();
         assert_eq!(&buf[..n], &magic_packet(mac)[..]);

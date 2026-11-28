@@ -226,7 +226,13 @@ mod tests {
 
     #[test]
     fn parse_and_display_round_trip() {
-        for s in ["Ctrl+Alt+Home", "Ctrl+Alt+G", "Ctrl+Shift+F12", "Alt+Win+Right", "Ctrl+7"] {
+        for s in [
+            "Ctrl+Alt+Home",
+            "Ctrl+Alt+G",
+            "Ctrl+Shift+F12",
+            "Alt+Win+Right",
+            "Ctrl+7",
+        ] {
             assert_eq!(Hotkey::parse(s).unwrap().to_string(), s);
         }
         assert_eq!(Hotkey::parse("ctrl + alt + g").unwrap().vk, u16::from(b'G'));
@@ -236,7 +242,10 @@ mod tests {
     fn rejects_bad_hotkeys() {
         assert_eq!(Hotkey::parse("G"), Err(HotkeyError::NoModifier));
         assert_eq!(Hotkey::parse("Ctrl+Alt"), Err(HotkeyError::NoKey));
-        assert!(matches!(Hotkey::parse("Ctrl+Foo"), Err(HotkeyError::UnknownKey(_))));
+        assert!(matches!(
+            Hotkey::parse("Ctrl+Foo"),
+            Err(HotkeyError::UnknownKey(_))
+        ));
         assert_eq!(parse_mods("Ctrl+Alt").unwrap().to_string(), "Ctrl+Alt");
     }
 

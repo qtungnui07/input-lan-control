@@ -88,18 +88,32 @@ impl Default for Hotkeys {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Action {
     /// Forward an input event to the peer.
-    Send { peer: String, ev: InputEvent },
+    Send {
+        peer: String,
+        ev: InputEvent,
+    },
     /// Control enters `peer`; the cursor appears at (`x`, `y`) there.
     /// The engine also syncs lock keys.
-    Enter { peer: String, x: i32, y: i32 },
+    Enter {
+        peer: String,
+        x: i32,
+        y: i32,
+    },
     /// Control leaves `peer`; it must release everything it holds.
-    Leave { peer: String },
+    Leave {
+        peer: String,
+    },
     /// Move the local cursor.
-    WarpLocal { x: i32, y: i32 },
+    WarpLocal {
+        x: i32,
+        y: i32,
+    },
     /// Inject an event locally (used to release keys held when leaving).
     InjectLocal(InputEvent),
     /// Send Wake-on-LAN to the peer.
-    Wake { peer: String },
+    Wake {
+        peer: String,
+    },
     ToggleGameMode,
 }
 
@@ -465,7 +479,14 @@ impl Controller {
         }
     }
 
-    fn on_key(&mut self, code: u16, scan: u16, extended: bool, down: bool, now: Instant) -> Decision {
+    fn on_key(
+        &mut self,
+        code: u16,
+        scan: u16,
+        extended: bool,
+        down: bool,
+        now: Instant,
+    ) -> Decision {
         let mods_before = self.mods.mods();
         self.mods.update(code, down);
 
@@ -537,10 +558,7 @@ impl Controller {
 }
 
 fn park_point(screens: &[Rect]) -> (i32, i32) {
-    screens
-        .first()
-        .map(|r| r.center())
-        .unwrap_or((0, 0))
+    screens.first().map(|r| r.center()).unwrap_or((0, 0))
 }
 
 #[cfg(test)]
@@ -592,7 +610,10 @@ mod tests {
         assert!(!c.on_event(mv(1000, 540), t).swallow);
         let d = c.on_event(mv(1920, 540), t);
         assert!(d.swallow);
-        assert!(d.actions.iter().any(|a| matches!(a, Action::Enter { peer, x: 3, .. } if peer == "B")));
+        assert!(d
+            .actions
+            .iter()
+            .any(|a| matches!(a, Action::Enter { peer, x: 3, .. } if peer == "B")));
         assert!(d.actions.contains(&Action::WarpLocal { x: 960, y: 540 }));
         assert_eq!(c.controlled_peer(), Some("B"));
     }
@@ -651,7 +672,11 @@ mod tests {
         // Shift was held locally → released locally on switch.
         assert!(d.actions.iter().any(|a| matches!(
             a,
-            Action::InjectLocal(InputEvent::Key { vk: vk::LSHIFT, down: false, .. })
+            Action::InjectLocal(InputEvent::Key {
+                vk: vk::LSHIFT,
+                down: false,
+                ..
+            })
         )));
         // The physical Shift-up is not forwarded (remote never saw the down).
         let d = c.on_event(key(vk::LSHIFT, false), t);
@@ -705,10 +730,14 @@ mod tests {
         c.on_event(key(vk::LMENU, true), t);
         let d = c.on_event(key(vk::RIGHT, true), t);
         assert!(d.swallow);
-        assert!(d
-            .actions
-            .iter()
-            .any(|a| matches!(a, Action::Enter { x: 1280, y: 720, .. })));
+        assert!(d.actions.iter().any(|a| matches!(
+            a,
+            Action::Enter {
+                x: 1280,
+                y: 720,
+                ..
+            }
+        )));
         // Ctrl/Alt were held locally → released locally.
         let released: Vec<_> = d
             .actions
@@ -768,13 +797,20 @@ mod tests {
         let d = c.on_event(mv(1920, 540), t);
         assert!(!d.swallow);
         assert_eq!(d.actions, vec![Action::Wake { peer: "B".into() }]);
-        assert!(c.on_event(mv(1921, 540), t + Duration::from_secs(1)).actions.is_empty());
+        assert!(c
+            .on_event(mv(1921, 540), t + Duration::from_secs(1))
+            .actions
+            .is_empty());
         assert_eq!(
-            c.on_event(mv(1921, 540), t + Duration::from_secs(11)).actions,
+            c.on_event(mv(1921, 540), t + Duration::from_secs(11))
+                .actions,
             vec![Action::Wake { peer: "B".into() }]
         );
         // Moving elsewhere never wakes.
-        assert!(c.on_event(mv(500, 500), t + Duration::from_secs(30)).actions.is_empty());
+        assert!(c
+            .on_event(mv(500, 500), t + Duration::from_secs(30))
+            .actions
+            .is_empty());
     }
 
     #[test]

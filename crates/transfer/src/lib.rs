@@ -155,7 +155,10 @@ where
         remaining -= want as u64;
         sent += want as u64;
         if !on_progress(sent) {
-            return Err(io::Error::new(io::ErrorKind::Interrupted, "transfer cancelled"));
+            return Err(io::Error::new(
+                io::ErrorKind::Interrupted,
+                "transfer cancelled",
+            ));
         }
     }
     let digest: [u8; 32] = h.finalize().into();
@@ -168,7 +171,10 @@ where
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Verify {
     Ok([u8; 32]),
-    Mismatch { expected: [u8; 32], actual: [u8; 32] },
+    Mismatch {
+        expected: [u8; 32],
+        actual: [u8; 32],
+    },
 }
 
 /// Receiving side of one file. Survives interrupted streams: call
@@ -302,7 +308,13 @@ mod tests {
         let rels: Vec<_> = items.iter().map(|i| i.entry.rel_path.as_str()).collect();
         assert_eq!(
             rels,
-            ["Photos", "Photos/2024", "Photos/2024/b.bin", "Photos/a.txt", "single.txt"]
+            [
+                "Photos",
+                "Photos/2024",
+                "Photos/2024/b.bin",
+                "Photos/a.txt",
+                "single.txt"
+            ]
         );
         let entries: Vec<_> = items.into_iter().map(|i| i.entry).collect();
         assert_eq!(total_size(&entries), 35);

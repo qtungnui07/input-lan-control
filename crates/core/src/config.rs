@@ -221,12 +221,20 @@ impl AppConfig {
     }
 
     pub fn save(&self, paths: &Paths) -> anyhow::Result<()> {
-        write_atomic(&paths.config_file(), toml::to_string_pretty(self)?.as_bytes())
+        write_atomic(
+            &paths.config_file(),
+            toml::to_string_pretty(self)?.as_bytes(),
+        )
     }
 
     pub fn switch_policy(&self) -> SwitchPolicy {
         SwitchPolicy {
-            require_modifier: match self.switching.require_modifier.to_ascii_lowercase().as_str() {
+            require_modifier: match self
+                .switching
+                .require_modifier
+                .to_ascii_lowercase()
+                .as_str()
+            {
                 "ctrl" => Some(Modifier::Ctrl),
                 "shift" => Some(Modifier::Shift),
                 "alt" => Some(Modifier::Alt),
@@ -293,7 +301,10 @@ impl TrustStore {
     }
 
     pub fn save(&self, paths: &Paths) -> anyhow::Result<()> {
-        write_atomic(&paths.devices_file(), toml::to_string_pretty(self)?.as_bytes())
+        write_atomic(
+            &paths.devices_file(),
+            toml::to_string_pretty(self)?.as_bytes(),
+        )
     }
 
     pub fn get(&self, device_id: &str) -> Option<&TrustedDevice> {
@@ -306,7 +317,8 @@ impl TrustStore {
 
     /// Is `device_id` trusted with exactly this certificate fingerprint?
     pub fn is_trusted(&self, device_id: &str, fingerprint: &str) -> bool {
-        self.get(device_id).is_some_and(|d| d.fingerprint == fingerprint)
+        self.get(device_id)
+            .is_some_and(|d| d.fingerprint == fingerprint)
     }
 
     pub fn upsert(&mut self, dev: TrustedDevice) {

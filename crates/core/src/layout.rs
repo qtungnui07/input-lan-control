@@ -31,10 +31,7 @@ impl Rect {
         x >= self.left && x < self.right && y >= self.top && y < self.bottom
     }
     pub fn center(&self) -> (i32, i32) {
-        (
-            self.left + self.width() / 2,
-            self.top + self.height() / 2,
-        )
+        (self.left + self.width() / 2, self.top + self.height() / 2)
     }
     pub fn clamp(&self, x: i32, y: i32) -> (i32, i32) {
         (
@@ -150,13 +147,7 @@ pub fn entry_point(side: Side, local: Rect, remote: Rect, x: i32, y: i32) -> (i3
 
 /// If moving the remote cursor to (`nx`, `ny`) leaves the peer (sitting at
 /// `side` of us) back towards us, return where the cursor re-appears locally.
-pub fn exit_point(
-    side: Side,
-    local: Rect,
-    remote: Rect,
-    nx: i32,
-    ny: i32,
-) -> Option<(i32, i32)> {
+pub fn exit_point(side: Side, local: Rect, remote: Rect, nx: i32, ny: i32) -> Option<(i32, i32)> {
     match side {
         Side::Right if nx < remote.left => Some((
             local.right - 1 - EDGE_INSET,

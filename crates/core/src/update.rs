@@ -74,7 +74,9 @@ pub enum PeerVersion {
     /// Compatible, peer runs an older app.
     PeerOlder,
     /// Different protocol: cannot talk. `peer_newer` says which side to update.
-    Incompatible { peer_newer: bool },
+    Incompatible {
+        peer_newer: bool,
+    },
 }
 
 pub fn compare_peer(
@@ -109,7 +111,10 @@ mod tests {
         assert!(is_newer("0.1.9", "0.2.0"));
         assert!(!is_newer("0.2.0", "0.2.0"));
         assert!(!is_newer("0.2.0", "0.1.9"));
-        assert!(!is_newer("0.1.0", "0.2.0-beta.1"), "stable ignores pre-releases");
+        assert!(
+            !is_newer("0.1.0", "0.2.0-beta.1"),
+            "stable ignores pre-releases"
+        );
         assert!(is_newer("0.2.0-beta.1", "0.2.0-beta.2"));
         assert!(!is_newer("0.1.0", "garbage"));
     }
@@ -127,13 +132,22 @@ mod tests {
     fn rejects_tampered_download() {
         let d = tempfile::tempdir().unwrap();
         let p = d.path().join("ShareDesk.msi");
-        std::fs::File::create(&p).unwrap().write_all(b"real installer").unwrap();
+        std::fs::File::create(&p)
+            .unwrap()
+            .write_all(b"real installer")
+            .unwrap();
         let good = hex::encode(sha256_file(&p).unwrap());
-        assert_eq!(verify_download(&p, &format!("{good}  ShareDesk.msi")), Ok(()));
+        assert_eq!(
+            verify_download(&p, &format!("{good}  ShareDesk.msi")),
+            Ok(())
+        );
 
         std::fs::write(&p, b"evil installer").unwrap();
         assert_eq!(verify_download(&p, &good), Err(VerifyError::Mismatch));
-        assert_eq!(verify_download(&p, "nope"), Err(VerifyError::BadChecksumFile));
+        assert_eq!(
+            verify_download(&p, "nope"),
+            Err(VerifyError::BadChecksumFile)
+        );
     }
 
     #[test]
