@@ -79,7 +79,8 @@ Chắc chắn hoạt động với Sleep/Hibernate qua dây LAN. **Laptop chỉ 
 - MSI chưa ký số → SmartScreen cảnh báo.
 - Wake-on-LAN qua Wi-Fi thường không hoạt động.
 
-## Checklist test thủ công trên 2 máy thật
+<details>
+<summary><b>Checklist test thủ công trên 2 máy thật</b></summary>
 
 Phần này tự động hóa không kiểm được (cần 2 máy, chuột/phím thật). Làm theo thứ tự, đánh dấu từng mục:
 
@@ -117,6 +118,8 @@ Phần này tự động hóa không kiểm được (cần 2 máy, chuột/phí
 **Cập nhật**
 - [ ] Publish release mới trên GitHub → trong app: banner "Có bản x.y.z", xem thay đổi, bấm Cập nhật → tải, cài, app tự mở lại, cài đặt còn nguyên, Apps & features chỉ 1 mục.
 - [ ] Đang chơi game / đang chuyển file → bấm Cập nhật thì được hoãn.
+
+</details>
 
 ## Phát triển
 
