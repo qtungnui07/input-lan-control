@@ -5,3 +5,4 @@
 /installer/obj
 /installer/bin
 .wix/
+.claude/

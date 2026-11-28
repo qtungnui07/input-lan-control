@@ -145,7 +145,7 @@ crates/
 installer/    WiX v5 (.wxs)
 ```
 
-UI theo design system trong [`.claude/skills/design/SKILL.md`](.claude/skills/design/SKILL.md); mọi màu/cỡ chữ lấy từ `crates/app/ui/theme.slint`.
+Mọi màu/cỡ chữ/khoảng cách của UI lấy từ token trong `crates/app/ui/theme.slint`.
 
 ## Giấy phép
 
