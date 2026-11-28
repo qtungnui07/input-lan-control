@@ -69,6 +69,11 @@ pub struct SwitchingConfig {
     pub require_modifier: String,
     pub double_push: bool,
     pub block_while_dragging: bool,
+    /// Keep pushing against the edge this long before switching (0 = off).
+    pub switch_delay_ms: u32,
+    /// Corners of this size (pixels) never switch, so the Start button, a
+    /// window's close button or the taskbar corner stay reachable (0 = off).
+    pub dead_corner_px: u32,
 }
 
 impl Default for SwitchingConfig {
@@ -77,6 +82,8 @@ impl Default for SwitchingConfig {
             require_modifier: String::new(),
             double_push: false,
             block_while_dragging: true,
+            switch_delay_ms: 0,
+            dead_corner_px: 0,
         }
     }
 }
@@ -243,6 +250,10 @@ impl AppConfig {
             double_push: self.switching.double_push,
             block_while_dragging: self.switching.block_while_dragging,
             auto_wake: self.auto_wake,
+            switch_delay: std::time::Duration::from_millis(
+                self.switching.switch_delay_ms.min(5_000).into(),
+            ),
+            dead_corner: self.switching.dead_corner_px.min(1_000) as i32,
         }
     }
 

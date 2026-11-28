@@ -9,7 +9,7 @@
 
 use crate::hotkey::{Hotkey, ModState, Mods};
 use crate::input::{vk, Captured, InputEvent, MouseButton};
-use crate::layout::{bounds, edge_hit, entry_point, exit_point, Rect, Side};
+use crate::layout::{bounds, edge_hit, entry_point, exit_point, in_corner, Rect, Side};
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
@@ -47,6 +47,10 @@ pub struct SwitchPolicy {
     pub block_while_dragging: bool,
     /// Pushing toward an offline peer sends Wake-on-LAN.
     pub auto_wake: bool,
+    /// Keep pushing against the edge this long before switching.
+    pub switch_delay: Duration,
+    /// Corners of this size (pixels) never switch.
+    pub dead_corner: i32,
 }
 
 impl Default for SwitchPolicy {
@@ -56,6 +60,8 @@ impl Default for SwitchPolicy {
             double_push: false,
             block_while_dragging: true,
             auto_wake: true,
+            switch_delay: Duration::ZERO,
+            dead_corner: 0,
         }
     }
 }
@@ -169,6 +175,10 @@ pub struct Controller {
     /// Keys whose up-event must be swallowed because their down was a hotkey.
     consumed: HashSet<u16>,
     on_edge: Option<Side>,
+    /// When the current push against the edge started.
+    edge_since: Option<Instant>,
+    /// The current push counts (it is the second one when double push is on).
+    push_counts: bool,
     last_arrival: Option<(Side, Instant)>,
     last_wake: HashMap<String, Instant>,
 }
@@ -192,6 +202,8 @@ impl Controller {
             mods: ModState::default(),
             consumed: HashSet::new(),
             on_edge: None,
+            edge_since: None,
+            push_counts: false,
             last_arrival: None,
             last_wake: HashMap::new(),
         }
@@ -291,12 +303,28 @@ impl Controller {
     fn on_move(&mut self, x: i32, y: i32, now: Instant) -> Decision {
         match self.mode.clone() {
             Mode::Local => {
-                let Some(side) = edge_hit(&self.local_screens, x, y) else {
+                let side = edge_hit(&self.local_screens, x, y).filter(|_| {
+                    // A dead corner counts as off the edge, so sliding out of
+                    // it along the edge starts a fresh push.
+                    !in_corner(&self.local_screens, x, y, self.policy.dead_corner)
+                });
+                let Some(side) = side else {
                     self.on_edge = None;
                     return Decision::pass();
                 };
                 let new_arrival = self.on_edge != Some(side);
                 self.on_edge = Some(side);
+                if new_arrival {
+                    self.edge_since = Some(now);
+                    self.push_counts = if self.policy.double_push {
+                        let armed = matches!(self.last_arrival,
+                            Some((s, t)) if s == side && now.duration_since(t) <= DOUBLE_PUSH_WINDOW);
+                        self.last_arrival = if armed { None } else { Some((side, now)) };
+                        armed
+                    } else {
+                        true
+                    };
+                }
                 if self.game_mode {
                     return Decision::pass();
                 }
@@ -317,18 +345,15 @@ impl Controller {
                         actions: self.maybe_wake(&slot, now),
                     };
                 }
-                if self.policy.double_push {
-                    if !new_arrival {
-                        return Decision::pass();
-                    }
-                    let armed = matches!(self.last_arrival,
-                        Some((s, t)) if s == side && now.duration_since(t) <= DOUBLE_PUSH_WINDOW);
-                    if !armed {
-                        self.last_arrival = Some((side, now));
-                        return Decision::pass();
-                    }
+                if !self.push_counts {
+                    return Decision::pass();
                 }
-                self.last_arrival = None;
+                let pushed_for = self
+                    .edge_since
+                    .map_or(Duration::ZERO, |t| now.duration_since(t));
+                if pushed_for < self.policy.switch_delay {
+                    return Decision::pass();
+                }
                 let lb = self.local_bounds();
                 let (rx, ry) = entry_point(side, lb, bounds(&slot.screens), x, y);
                 Decision::swallow(self.enter(&slot.device_id, rx, ry))
@@ -701,6 +726,59 @@ mod tests {
         c.on_event(mv(1800, 500), t0);
         let d = c.on_event(mv(1920, 500), t0 + Duration::from_secs(2));
         assert!(!d.swallow, "too slow: re-arms instead");
+    }
+
+    #[test]
+    fn switch_delay_needs_a_sustained_push() {
+        let mut c = ctl();
+        c.policy.switch_delay = Duration::from_millis(250);
+        let t0 = Instant::now();
+        assert!(!c.on_event(mv(1920, 500), t0).swallow, "just touched");
+        let t1 = t0 + Duration::from_millis(100);
+        assert!(!c.on_event(mv(1925, 500), t1).swallow, "too short");
+        // Leaving the edge restarts the clock.
+        c.on_event(mv(1800, 500), t0 + Duration::from_millis(200));
+        let t3 = t0 + Duration::from_millis(300);
+        assert!(!c.on_event(mv(1920, 500), t3).swallow);
+        let d = c.on_event(mv(1930, 500), t3 + Duration::from_millis(260));
+        assert!(d.swallow, "held long enough");
+        assert_eq!(c.controlled_peer(), Some("B"));
+    }
+
+    #[test]
+    fn dead_corners_never_switch() {
+        let mut c = ctl();
+        c.policy.dead_corner = 40;
+        let t = Instant::now();
+        assert!(!c.on_event(mv(1920, 0), t).swallow, "top-right corner");
+        assert!(
+            !c.on_event(mv(1920, 1060), t).swallow,
+            "bottom-right corner"
+        );
+        assert_eq!(c.mode(), &Mode::Local);
+        // Sliding down out of the corner along the edge switches.
+        let d = c.on_event(mv(1920, 60), t);
+        assert!(d.swallow);
+        assert_eq!(c.controlled_peer(), Some("B"));
+    }
+
+    #[test]
+    fn double_push_with_delay() {
+        let mut c = ctl();
+        c.policy.double_push = true;
+        c.policy.switch_delay = Duration::from_millis(100);
+        let t0 = Instant::now();
+        c.on_event(mv(1920, 500), t0); // arms
+        c.on_event(mv(1800, 500), t0 + Duration::from_millis(50));
+        let t1 = t0 + Duration::from_millis(200);
+        assert!(
+            !c.on_event(mv(1920, 500), t1).swallow,
+            "second push, not held yet"
+        );
+        assert!(
+            c.on_event(mv(1921, 500), t1 + Duration::from_millis(120))
+                .swallow
+        );
     }
 
     #[test]

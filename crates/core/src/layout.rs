@@ -122,6 +122,25 @@ pub fn edge_hit(monitors: &[Rect], x: i32, y: i32) -> Option<Side> {
     None
 }
 
+/// Is (`x`, `y`) within `size` pixels of a corner of the monitor it is on?
+/// The point is clamped onto the desktop first, since the hook may report
+/// a position just past the edge.
+pub fn in_corner(monitors: &[Rect], x: i32, y: i32, size: i32) -> bool {
+    if size <= 0 || monitors.is_empty() {
+        return false;
+    }
+    let (x, y) = bounds(monitors).clamp(x, y);
+    let Some(m) = monitors
+        .iter()
+        .find(|m| x >= m.left && x < m.right && y >= m.top && y < m.bottom)
+    else {
+        return false;
+    };
+    let near_x = x - m.left < size || m.right - 1 - x < size;
+    let near_y = y - m.top < size || m.bottom - 1 - y < size;
+    near_x && near_y
+}
+
 /// Point where the cursor appears on a peer sitting at `side` of us, given
 /// that it left our desktop `local` at (`x`, `y`).
 pub fn entry_point(side: Side, local: Rect, remote: Rect, x: i32, y: i32) -> (i32, i32) {
@@ -172,6 +191,16 @@ pub fn exit_point(side: Side, local: Rect, remote: Rect, nx: i32, ny: i32) -> Op
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn corners() {
+        let two = [Rect::new(0, 0, 1920, 1080), Rect::new(1920, 0, 3840, 1080)];
+        assert!(in_corner(&two, 3839, 0, 30));
+        assert!(in_corner(&two, 3845, 1079, 30), "past the edge is clamped");
+        assert!(!in_corner(&two, 3839, 500, 30));
+        assert!(in_corner(&two, 1919, 5, 30), "each monitor has corners");
+        assert!(!in_corner(&two, 3839, 0, 0), "off");
+    }
 
     const FHD: Rect = Rect::new(0, 0, 1920, 1080);
     const QHD: Rect = Rect::new(0, 0, 2560, 1440);
