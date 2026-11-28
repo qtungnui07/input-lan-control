@@ -1087,7 +1087,8 @@ impl Shared {
             }
         };
         if !trusted && !m.allowed_untrusted() {
-            tracing::debug!("ignoring {m:?} from untrusted {peer_id}");
+            // Never log the message itself: it may carry keystrokes.
+            tracing::debug!("ignoring message from untrusted {peer_id}");
             return;
         }
         match m {
