@@ -244,11 +244,28 @@ async fn two_nodes_end_to_end() {
         Some(Side::Right),
         "first paired device goes to the right"
     );
-    wait_for("B trusts A", 10, || {
+    wait_for("B places A on its left (mirrored layout)", 10, || {
         b.node
             .peers()
             .into_iter()
-            .find(|p| p.device_id == a_id && p.paired)
+            .find(|p| p.device_id == a_id && p.paired && p.side == Some(Side::Left))
+    })
+    .await;
+    // Moving B below A on A's side moves A above B on B's side.
+    a.node.set_side(&b_id, Some(Side::Bottom)).unwrap();
+    wait_for("B mirrors the new layout", 10, || {
+        b.node
+            .peers()
+            .into_iter()
+            .find(|p| p.device_id == a_id && p.side == Some(Side::Top))
+    })
+    .await;
+    a.node.set_side(&b_id, Some(Side::Right)).unwrap();
+    wait_for("B back to left", 10, || {
+        b.node
+            .peers()
+            .into_iter()
+            .find(|p| p.device_id == a_id && p.side == Some(Side::Left))
     })
     .await;
 

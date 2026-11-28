@@ -530,7 +530,11 @@ impl Node {
             } else {
                 c.layout.remove(peer);
             }
-        })
+        })?;
+        if let Some(side) = side {
+            self.s.send_to(peer, Msg::PlacedYou(side));
+        }
+        Ok(())
     }
 
     /// Feed one event from the local hooks. Returns `true` to swallow it.
@@ -1162,6 +1166,24 @@ impl Shared {
             }
             Msg::TransferDone { transfer, ok } => self.on_transfer_done(peer_id, transfer, ok),
             Msg::TransferCancel { transfer } => self.cancel_transfer(transfer, false),
+            Msg::PlacedYou(side) => {
+                let want = side.opposite();
+                let changed = {
+                    let mut c = self.config.write();
+                    let taken = c.layout.iter().any(|(id, s)| *s == want && id != peer_id);
+                    if taken || c.layout.get(peer_id) == Some(&want) {
+                        false
+                    } else {
+                        c.layout.insert(peer_id.to_string(), want);
+                        let _ = c.save(&self.paths);
+                        true
+                    }
+                };
+                if changed {
+                    self.refresh_controller();
+                    self.emit(Event::PeersChanged);
+                }
+            }
             Msg::Forgotten => {
                 {
                     let mut t = self.trust.write();
@@ -1261,6 +1283,7 @@ impl Shared {
             let Some(session) = p.pairing.take() else {
                 return;
             };
+            let role = session.role;
             let Some(pairing) = session.pairing else {
                 return;
             };
@@ -1275,13 +1298,14 @@ impl Shared {
                         fp,
                         p.macs.clone(),
                         p.link.as_ref().map(|l| l.conn.remote_address()),
+                        role,
                     ))
                 }
                 Err(e) => Err(e.to_string()),
             }
         };
         match outcome {
-            Ok((name, Some(fp), macs, addr)) => {
+            Ok((name, Some(fp), macs, addr, role)) => {
                 {
                     let mut t = self.trust.write();
                     t.upsert(TrustedDevice {
@@ -1295,21 +1319,30 @@ impl Shared {
                         tracing::warn!("saving devices.toml failed: {e:#}");
                     }
                 }
-                {
+                // The device that started pairing picks the layout and tells
+                // the other one, which mirrors it (see `PlacedYou`).
+                let placed = if role == Role::Enterer {
                     let mut c = self.config.write();
-                    if !c.layout.contains_key(peer_id) {
-                        if let Some(side) = c.free_side() {
-                            c.layout.insert(peer_id.into(), side);
-                            let _ = c.save(&self.paths);
-                        }
+                    let side = c.layout.get(peer_id).copied().or_else(|| c.free_side());
+                    if let Some(side) = side {
+                        c.layout.insert(peer_id.into(), side);
+                        let _ = c.save(&self.paths);
                     }
-                }
+                    side
+                } else {
+                    None
+                };
                 // The peer needs our screens now that it trusts us.
                 self.send_to(peer_id, Msg::Screens(self.screens.read().clone()));
+                if let Some(side) = placed {
+                    self.send_to(peer_id, Msg::PlacedYou(side));
+                }
                 self.refresh_controller();
                 self.pairing_done(peer_id, true, None);
             }
-            Ok((_, None, _, _)) => self.pairing_done(peer_id, false, Some("not connected".into())),
+            Ok((_, None, _, _, _)) => {
+                self.pairing_done(peer_id, false, Some("not connected".into()))
+            }
             // No PairAbort here: the peer's own confirmation check fails the
             // same way, and a late abort could kill a fresh retry.
             Err(e) => self.pairing_done(peer_id, false, Some(e)),

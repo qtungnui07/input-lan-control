@@ -82,6 +82,9 @@ pub enum Msg {
     },
     /// The sender removed this device from its trusted list.
     Forgotten,
+    /// "I placed you on my `Side`" — the receiver puts the sender on the
+    /// opposite side so both layouts agree.
+    PlacedYou(crate::layout::Side),
 }
 
 impl Msg {
