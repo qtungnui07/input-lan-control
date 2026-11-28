@@ -1724,12 +1724,11 @@ impl Shared {
             }
         };
         let row = &mut t.list[idx];
+        // Only byte counts change here. The state is owned by `finish_row`:
+        // a late progress update (e.g. after the peer already confirmed the
+        // transfer) must never flip a finished row back to Running.
         row.per_file.insert(file, bytes);
         row.done = row.per_file.values().sum();
-        if row.state != TransferState::Running && row.state != TransferState::Done {
-            return;
-        }
-        row.state = TransferState::Running;
         drop(t);
         self.emit(Event::TransfersChanged);
     }
