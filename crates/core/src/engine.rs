@@ -1406,13 +1406,14 @@ impl Shared {
                 Action::Enter { peer, x, y } => {
                     let locks = self.sink.lock_keys();
                     self.send_to(&peer, Msg::Enter { x, y, locks });
-                    self.sink.set_cursor_hidden(true);
+                    let park = self.controller.lock().park();
+                    self.sink.hide_cursor_at(Some(park));
                     self.apply_game_mode();
                     self.emit(Event::ControlChanged);
                 }
                 Action::Leave { peer } => {
                     self.send_to(&peer, Msg::Leave);
-                    self.sink.set_cursor_hidden(false);
+                    self.sink.hide_cursor_at(None);
                     self.apply_game_mode();
                     self.emit(Event::ControlChanged);
                 }
