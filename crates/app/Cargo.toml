@@ -44,3 +44,6 @@ windows = { workspace = true, features = [
 [build-dependencies]
 slint-build = "1.8"
 winresource = "0.1"
+
+[dev-dependencies]
+tempfile.workspace = true
