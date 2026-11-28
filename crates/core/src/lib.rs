@@ -11,6 +11,7 @@ pub mod hotkey;
 pub mod identity;
 pub mod input;
 pub mod layout;
+pub mod net;
 pub mod pairing;
 pub mod proto;
 pub mod update;
