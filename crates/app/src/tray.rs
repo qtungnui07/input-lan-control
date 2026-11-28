@@ -5,6 +5,7 @@ use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, 
 
 pub enum TrayAction {
     Show,
+    ShowUpdate,
     ToggleGame,
     ReturnHome,
     Quit,
@@ -13,7 +14,9 @@ pub enum TrayAction {
 pub struct Tray {
     icon: TrayIcon,
     show: MenuItem,
+    update: MenuItem,
     game: CheckMenuItem,
+    en: bool,
     home: MenuItem,
     quit: MenuItem,
 }
@@ -30,12 +33,18 @@ impl Tray {
     pub fn new(en: bool) -> anyhow::Result<Self> {
         let t = |vi: &str, e: &str| if en { e.to_string() } else { vi.to_string() };
         let show = MenuItem::new(t("Mở ShareDesk", "Open ShareDesk"), true, None);
+        let update = MenuItem::new(
+            format!("ShareDesk {}", env!("CARGO_PKG_VERSION")),
+            false,
+            None,
+        );
         let game = CheckMenuItem::new("Game mode", true, false, None);
         let home = MenuItem::new(t("Về máy này", "Back to this PC"), true, None);
         let quit = MenuItem::new(t("Thoát", "Quit"), true, None);
         let menu = Menu::new();
         menu.append_items(&[
             &show,
+            &update,
             &PredefinedMenuItem::separator(),
             &game,
             &home,
@@ -53,7 +62,9 @@ impl Tray {
         Ok(Self {
             icon,
             show,
+            update,
             game,
+            en,
             home,
             quit,
         })
@@ -68,12 +79,40 @@ impl Tray {
         }));
     }
 
+    /// Show (or clear) "update available" in the menu and tooltip.
+    pub fn set_update(&self, version: Option<&str>) {
+        match version {
+            Some(v) => {
+                let text = if self.en {
+                    format!("Update to {v}…")
+                } else {
+                    format!("Cập nhật lên {v}…")
+                };
+                self.update.set_text(&text);
+                self.update.set_enabled(true);
+                let tip = if self.en {
+                    format!("ShareDesk · version {v} available")
+                } else {
+                    format!("ShareDesk · có bản {v}")
+                };
+                let _ = self.icon.set_tooltip(Some(tip));
+            }
+            None => {
+                self.update
+                    .set_text(format!("ShareDesk {}", env!("CARGO_PKG_VERSION")));
+                self.update.set_enabled(false);
+            }
+        }
+    }
+
     /// Drain pending tray/menu events.
     pub fn poll(&self) -> Vec<TrayAction> {
         let mut out = Vec::new();
         while let Ok(e) = MenuEvent::receiver().try_recv() {
             if e.id == *self.show.id() {
                 out.push(TrayAction::Show);
+            } else if e.id == *self.update.id() {
+                out.push(TrayAction::ShowUpdate);
             } else if e.id == *self.game.id() {
                 out.push(TrayAction::ToggleGame);
             } else if e.id == *self.home.id() {

@@ -264,11 +264,24 @@ fn run_app(
         let weak = window.as_weak();
         let node = node.clone();
         let mut shown_game = false;
+        let mut shown_update = String::new();
         tray_timer.start(
             slint::TimerMode::Repeated,
             Duration::from_millis(150),
             move || {
                 let Some(tray) = tray.as_ref() else { return };
+                if let Some(w) = weak.upgrade() {
+                    let app = w.global::<App>();
+                    let v = if app.get_update_available() {
+                        app.get_update_version().to_string()
+                    } else {
+                        String::new()
+                    };
+                    if v != shown_update {
+                        tray.set_update((!v.is_empty()).then_some(v.as_str()));
+                        shown_update = v;
+                    }
+                }
                 let game = node.game_mode();
                 if game != shown_game {
                     shown_game = game;
@@ -279,6 +292,14 @@ fn run_app(
                     match a {
                         tray::TrayAction::Show => {
                             if let Some(w) = weak.upgrade() {
+                                let _ = w.show();
+                            }
+                        }
+                        tray::TrayAction::ShowUpdate => {
+                            if let Some(w) = weak.upgrade() {
+                                let app = w.global::<App>();
+                                app.set_show_notes(true);
+                                app.set_page(0);
                                 let _ = w.show();
                             }
                         }
