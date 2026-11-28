@@ -89,6 +89,9 @@ pub trait InputSink: Send + Sync {
     fn lock_keys(&self) -> LockKeys;
     /// Move the local cursor without generating input (controller parking).
     fn warp_cursor(&self, _x: i32, _y: i32) {}
+    /// Hide the local cursor while it is parked because another PC is being
+    /// controlled, so it does not sit (and jump) on this screen.
+    fn set_cursor_hidden(&self, _hidden: bool) {}
 }
 
 /// Sink that drops everything (headless / tests).

@@ -52,6 +52,16 @@ fn run() -> anyhow::Result<()> {
         None => Paths::system()?,
     };
     let _log_guard = system::init_logging(&paths);
+    // Release builds have no console: record panics in the log, and never
+    // leave the system cursor hidden behind us.
+    let default_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        if sharedesk_input::cursors_hidden() {
+            sharedesk_input::restore_system_cursors();
+        }
+        tracing::error!("panic: {info}");
+        default_hook(info);
+    }));
     tracing::info!("ShareDesk {} starting", env!("CARGO_PKG_VERSION"));
 
     let Some(_instance) = system::single_instance() else {
@@ -358,6 +368,7 @@ fn run_app(
     tracing::info!("shutting down");
     drop(hooks);
     rt.block_on(node.shutdown());
+    sharedesk_input::restore_system_cursors();
     drop(clip);
     rt.shutdown_timeout(Duration::from_secs(1));
     Ok(())

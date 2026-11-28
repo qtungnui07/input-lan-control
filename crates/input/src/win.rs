@@ -4,9 +4,12 @@ use sharedesk_core::input::{
 };
 use sharedesk_core::layout::{Monitor, Rect};
 use std::collections::{HashMap, HashSet};
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{mpsc, Arc};
 use windows::core::PWSTR;
-use windows::Win32::Foundation::{CloseHandle, BOOL, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows::Win32::Foundation::{
+    CloseHandle, BOOL, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM,
+};
 use windows::Win32::Graphics::Gdi::{
     EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFO,
 };
@@ -31,15 +34,18 @@ use windows::Win32::UI::Shell::{
     SHQueryUserNotificationState, QUNS_BUSY, QUNS_RUNNING_D3D_FULL_SCREEN,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, DispatchMessageW, GetClipCursor, GetCursorInfo, GetCursorPos,
-    GetForegroundWindow, GetMessageW, GetSystemMetrics, GetWindowThreadProcessId,
-    PostThreadMessageW, SetCursorPos, SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx,
-    CURSORINFO, CURSOR_SHOWING, HC_ACTION, KBDLLHOOKSTRUCT, LLKHF_EXTENDED, LLKHF_INJECTED,
-    LLMHF_INJECTED, MSG, MSLLHOOKSTRUCT, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN,
-    SM_YVIRTUALSCREEN, WH_KEYBOARD_LL, WH_MOUSE_LL, WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN,
-    WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL,
-    WM_QUIT, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SYSKEYDOWN, WM_SYSKEYUP, WM_XBUTTONDOWN,
-    WM_XBUTTONUP,
+    CallNextHookEx, CreateCursor, DestroyCursor, DispatchMessageW, GetClipCursor, GetCursorInfo,
+    GetCursorPos, GetForegroundWindow, GetMessageW, GetSystemMetrics, GetWindowThreadProcessId,
+    PostThreadMessageW, SetCursorPos, SetSystemCursor, SetWindowsHookExW, SystemParametersInfoW,
+    TranslateMessage, UnhookWindowsHookEx, CURSORINFO, CURSOR_SHOWING, HC_ACTION, KBDLLHOOKSTRUCT,
+    LLKHF_EXTENDED, LLKHF_INJECTED, LLMHF_INJECTED, MSG, MSLLHOOKSTRUCT, OCR_APPSTARTING,
+    OCR_CROSS, OCR_HAND, OCR_HELP, OCR_IBEAM, OCR_NO, OCR_NORMAL, OCR_SIZEALL, OCR_SIZENESW,
+    OCR_SIZENS, OCR_SIZENWSE, OCR_SIZEWE, OCR_UP, OCR_WAIT, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN,
+    SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SPI_SETCURSORS, SYSTEM_CURSOR_ID,
+    SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, WH_KEYBOARD_LL, WH_MOUSE_LL, WM_KEYDOWN, WM_KEYUP,
+    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEHWHEEL, WM_MOUSEMOVE,
+    WM_MOUSEWHEEL, WM_QUIT, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SYSKEYDOWN, WM_SYSKEYUP,
+    WM_XBUTTONDOWN, WM_XBUTTONUP,
 };
 
 /// Called for every captured event; return `true` to swallow it.
@@ -221,15 +227,124 @@ struct Held {
 }
 
 /// Replays input with `SendInput`.
-#[derive(Default)]
 pub struct WinSink {
     held: Mutex<Held>,
+    /// Requests for the cursor-hiding thread (`true` = hide).
+    cursor: mpsc::Sender<bool>,
+}
+
+impl Default for WinSink {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl WinSink {
     pub fn new() -> Self {
-        Self::default()
+        // A previous run may have died while the cursor was hidden.
+        restore_system_cursors();
+        let (tx, rx) = mpsc::channel();
+        let _ = std::thread::Builder::new()
+            .name("cursor".into())
+            .spawn(move || cursor_thread(rx));
+        Self {
+            held: Mutex::new(Held::default()),
+            cursor: tx,
+        }
     }
+}
+
+// ------------------------------------------------------------- cursor hiding
+//
+// Windows has no API to hide the cursor for other processes, so while the
+// cursor is parked we swap every standard system cursor for a blank one and
+// reload the user's scheme afterwards. Swapping takes a few milliseconds, so
+// it runs on its own thread instead of inside the low-level hook.
+
+const SYSTEM_CURSORS: [SYSTEM_CURSOR_ID; 14] = [
+    OCR_NORMAL,
+    OCR_IBEAM,
+    OCR_WAIT,
+    OCR_CROSS,
+    OCR_UP,
+    OCR_SIZENWSE,
+    OCR_SIZENESW,
+    OCR_SIZEWE,
+    OCR_SIZENS,
+    OCR_SIZEALL,
+    OCR_NO,
+    OCR_HAND,
+    OCR_APPSTARTING,
+    OCR_HELP,
+];
+
+static CURSORS_HIDDEN: AtomicBool = AtomicBool::new(false);
+
+fn cursor_thread(rx: mpsc::Receiver<bool>) {
+    let mut hidden = false;
+    while let Ok(mut want) = rx.recv() {
+        // Only the latest request matters (leave A + enter B = still hidden).
+        while let Ok(w) = rx.try_recv() {
+            want = w;
+        }
+        if want != hidden {
+            if want {
+                hide_system_cursors();
+            } else {
+                restore_system_cursors();
+            }
+            hidden = want;
+        }
+    }
+    if hidden {
+        restore_system_cursors();
+    }
+}
+
+fn hide_system_cursors() {
+    const BYTES: usize = 32 * 32 / 8;
+    let and_mask = [0xFFu8; BYTES];
+    let xor_mask = [0u8; BYTES];
+    CURSORS_HIDDEN.store(true, Ordering::SeqCst);
+    for id in SYSTEM_CURSORS {
+        unsafe {
+            // SetSystemCursor takes ownership of (destroys) the handle, so
+            // each slot needs its own blank cursor.
+            if let Ok(c) = CreateCursor(
+                HINSTANCE::default(),
+                0,
+                0,
+                32,
+                32,
+                and_mask.as_ptr().cast(),
+                xor_mask.as_ptr().cast(),
+            ) {
+                if SetSystemCursor(c, id).is_err() {
+                    let _ = DestroyCursor(c);
+                }
+            }
+        }
+    }
+}
+
+/// Reload the user's cursor scheme (undoes hiding). Safe to call any time;
+/// also called from the panic hook so a crash never leaves the cursor
+/// invisible.
+pub fn restore_system_cursors() {
+    CURSORS_HIDDEN.store(false, Ordering::SeqCst);
+    unsafe {
+        let _ = SystemParametersInfoW(
+            SPI_SETCURSORS,
+            0,
+            None,
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+        );
+    }
+}
+
+/// Whether the system cursors are currently swapped for blank ones.
+pub fn cursors_hidden() -> bool {
+    CURSORS_HIDDEN.load(Ordering::SeqCst)
 }
 
 fn send(inputs: &[INPUT]) {
@@ -424,6 +539,10 @@ impl InputSink for WinSink {
         unsafe {
             let _ = SetCursorPos(x, y);
         }
+    }
+
+    fn set_cursor_hidden(&self, hidden: bool) {
+        let _ = self.cursor.send(hidden);
     }
 }
 
