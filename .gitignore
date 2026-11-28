@@ -4,3 +4,4 @@
 *.wixobj
 /installer/obj
 /installer/bin
+.wix/

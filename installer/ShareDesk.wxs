@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ShareDesk MSI (WiX v5).
+
+  Build with scripts/build-msi.ps1, which passes:
+    -d Version=x.y.z      (from Cargo.toml, single source of truth)
+    -d BinDir=<folder with ShareDesk.exe>
+
+  Upgrades: UpgradeCode never changes, MajorUpgrade removes the old version
+  when a newer one is installed (settings in %APPDATA%\ShareDesk are kept) and
+  blocks downgrades.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:fire="http://wixtoolset.org/schemas/v4/wxs/firewall"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+
+  <Package Name="ShareDesk"
+           Manufacturer="ShareDesk"
+           Version="$(Version)"
+           UpgradeCode="EE514A13-00B5-4796-A7CB-F0F1885338CA"
+           Scope="perMachine"
+           Compressed="yes"
+           Language="1033">
+
+    <SummaryInformation Description="ShareDesk - one mouse and keyboard for every PC on your LAN" />
+
+    <MajorUpgrade
+      AllowSameVersionUpgrades="no"
+      DowngradeErrorMessage="A newer version of ShareDesk is already installed. Uninstall it first if you really want this older version." />
+
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="AppIcon" SourceFile="..\crates\app\assets\sharedesk.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/qtungnui07/input-lan-control" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/qtungnui07/input-lan-control#readme" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <!-- Close a running ShareDesk so its files can be replaced. -->
+    <util:CloseApplication Id="CloseShareDesk"
+                           Target="ShareDesk.exe"
+                           CloseMessage="yes"
+                           RebootPrompt="no"
+                           TerminateProcess="1"
+                           Timeout="3" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="ShareDesk">
+
+        <Component Id="MainExecutable" Bitness="always64">
+          <File Id="ShareDeskExe" Source="$(BinDir)\ShareDesk.exe" KeyPath="yes">
+            <!-- Inbound TCP/UDP for QUIC (47810), discovery beacon (47811) and mDNS. -->
+            <fire:FirewallException Id="FirewallShareDesk"
+                                    Name="ShareDesk"
+                                    Description="ShareDesk: share mouse, keyboard and clipboard on the LAN"
+                                    Scope="any"
+                                    Profile="all" />
+          </File>
+        </Component>
+
+        <Component Id="License" Bitness="always64">
+          <File Id="LicenseTxt" Source="..\LICENSE" Name="LICENSE.txt" KeyPath="yes" />
+        </Component>
+        <Component Id="FontLicense" Bitness="always64">
+          <File Id="InterOfl" Source="..\crates\app\ui\fonts\OFL.txt" Name="Inter-OFL.txt" KeyPath="yes" />
+        </Component>
+
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="StartMenuShortcut" Bitness="always64">
+        <Shortcut Id="ShareDeskStartMenu"
+                  Name="ShareDesk"
+                  Description="One mouse and keyboard for every PC on your LAN"
+                  Target="[INSTALLFOLDER]ShareDesk.exe"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Icon="AppIcon" />
+        <RegistryValue Root="HKCU" Key="Software\ShareDesk" Name="StartMenuShortcut"
+                       Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <!-- Start with Windows for the installing user. ShareDesk rewrites or
+         removes this value from its settings; uninstall removes it. -->
+    <StandardDirectory Id="TARGETDIR">
+      <Component Id="AutoStart" Guid="6F0B3D5C-2A47-4E7B-9D2B-51A2E8C4F1A9">
+        <RegistryValue Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Run"
+                       Name="ShareDesk" Type="string"
+                       Value="&quot;[INSTALLFOLDER]ShareDesk.exe&quot; --minimized"
+                       KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <Feature Id="Main" Title="ShareDesk" Level="1">
+      <ComponentRef Id="MainExecutable" />
+      <ComponentRef Id="License" />
+      <ComponentRef Id="FontLicense" />
+      <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="AutoStart" />
+    </Feature>
+  </Package>
+</Wix>
