@@ -30,11 +30,23 @@ pub const NOT_GAMES: &[&str] = &[
     "applicationframehost.exe",
 ];
 
-/// Decide whether the foreground app is a game, from the shell's
-/// notification state and the foreground executable.
+/// What the shell and the cursor say about the foreground app.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ForegroundState {
+    /// Exclusive Direct3D full screen (`QUNS_RUNNING_D3D_FULL_SCREEN`).
+    pub d3d_fullscreen: bool,
+    /// Some window covers a whole monitor (`QUNS_BUSY`). Any app in
+    /// borderless full screen (a browser on F11, a video, a slideshow…) sets
+    /// this, so on its own it does not mean a game.
+    pub busy_fullscreen: bool,
+    /// The cursor is hidden or confined with `ClipCursor`, as games do while
+    /// you play.
+    pub cursor_captured: bool,
+}
+
+/// Decide whether the foreground app is a game.
 pub fn classify_game(
-    d3d_fullscreen: bool,
-    busy_fullscreen: bool,
+    state: ForegroundState,
     foreground_exe: Option<&str>,
     user_games: &[String],
 ) -> bool {
@@ -43,18 +55,19 @@ pub fn classify_game(
             return true;
         }
     }
-    if d3d_fullscreen {
+    if state.d3d_fullscreen {
         return true;
     }
-    if busy_fullscreen {
-        let name = foreground_exe
-            .map(|e| {
-                e.rsplit(['\\', '/'])
-                    .next()
-                    .unwrap_or(e)
-                    .to_ascii_lowercase()
-            })
-            .unwrap_or_default();
+    if state.busy_fullscreen && state.cursor_captured {
+        // Unknown foreground (elevated or vanished window): not a game.
+        let Some(exe) = foreground_exe else {
+            return false;
+        };
+        let name = exe
+            .rsplit(['\\', '/'])
+            .next()
+            .unwrap_or(exe)
+            .to_ascii_lowercase();
         return !NOT_GAMES.contains(&name.as_str());
     }
     false
@@ -67,10 +80,36 @@ mod tests {
     #[test]
     fn game_classification() {
         let games = vec!["mygame.exe".to_string()];
-        assert!(classify_game(true, false, None, &[]));
-        assert!(classify_game(false, true, Some(r"C:\G\eldenring.exe"), &[]));
-        assert!(!classify_game(false, true, Some(r"C:\P\chrome.exe"), &[]));
-        assert!(classify_game(false, false, Some(r"D:\mygame.exe"), &games));
-        assert!(!classify_game(false, false, Some("notepad.exe"), &games));
+        let d3d = ForegroundState {
+            d3d_fullscreen: true,
+            ..Default::default()
+        };
+        let playing = ForegroundState {
+            busy_fullscreen: true,
+            cursor_captured: true,
+            ..Default::default()
+        };
+        let idle = ForegroundState::default();
+        assert!(classify_game(d3d, None, &[]));
+        assert!(classify_game(playing, Some(r"C:\G\eldenring.exe"), &[]));
+        assert!(!classify_game(playing, Some(r"C:\P\chrome.exe"), &[]));
+        assert!(classify_game(idle, Some(r"D:\mygame.exe"), &games));
+        assert!(!classify_game(idle, Some("notepad.exe"), &games));
+    }
+
+    #[test]
+    fn full_screen_apps_are_not_games() {
+        let busy = ForegroundState {
+            busy_fullscreen: true,
+            ..Default::default()
+        };
+        // Any app in borderless full screen with a normal cursor.
+        assert!(!classify_game(busy, Some(r"C:\Tools\photos.exe"), &[]));
+        // Unknown foreground process (elevated, or a window that just went away).
+        let playing = ForegroundState {
+            cursor_captured: true,
+            ..busy
+        };
+        assert!(!classify_game(playing, None, &[]));
     }
 }

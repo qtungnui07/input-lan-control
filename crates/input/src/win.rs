@@ -31,14 +31,15 @@ use windows::Win32::UI::Shell::{
     SHQueryUserNotificationState, QUNS_BUSY, QUNS_RUNNING_D3D_FULL_SCREEN,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, DispatchMessageW, GetCursorPos, GetForegroundWindow, GetMessageW,
-    GetSystemMetrics, GetWindowThreadProcessId, PostThreadMessageW, SetCursorPos,
-    SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx, HC_ACTION, KBDLLHOOKSTRUCT,
-    LLKHF_EXTENDED, LLKHF_INJECTED, LLMHF_INJECTED, MSG, MSLLHOOKSTRUCT, SM_CXVIRTUALSCREEN,
-    SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, WH_KEYBOARD_LL, WH_MOUSE_LL,
-    WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP,
-    WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_QUIT, WM_RBUTTONDOWN, WM_RBUTTONUP,
-    WM_SYSKEYDOWN, WM_SYSKEYUP, WM_XBUTTONDOWN, WM_XBUTTONUP,
+    CallNextHookEx, DispatchMessageW, GetClipCursor, GetCursorInfo, GetCursorPos,
+    GetForegroundWindow, GetMessageW, GetSystemMetrics, GetWindowThreadProcessId,
+    PostThreadMessageW, SetCursorPos, SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx,
+    CURSORINFO, CURSOR_SHOWING, HC_ACTION, KBDLLHOOKSTRUCT, LLKHF_EXTENDED, LLKHF_INJECTED,
+    LLMHF_INJECTED, MSG, MSLLHOOKSTRUCT, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN,
+    SM_YVIRTUALSCREEN, WH_KEYBOARD_LL, WH_MOUSE_LL, WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN,
+    WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL,
+    WM_QUIT, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SYSKEYDOWN, WM_SYSKEYUP, WM_XBUTTONDOWN,
+    WM_XBUTTONUP,
 };
 
 /// Called for every captured event; return `true` to swallow it.
@@ -506,11 +507,34 @@ pub fn foreground_exe() -> Option<String> {
 
 /// Is a game (exclusive/borderless full-screen app or listed exe) in front?
 pub fn game_in_foreground(user_games: &[String]) -> bool {
-    let state = unsafe { SHQueryUserNotificationState() }.ok();
-    let d3d = state == Some(QUNS_RUNNING_D3D_FULL_SCREEN);
-    let busy = state == Some(QUNS_BUSY);
+    let shell = unsafe { SHQueryUserNotificationState() }.ok();
+    let state = crate::ForegroundState {
+        d3d_fullscreen: shell == Some(QUNS_RUNNING_D3D_FULL_SCREEN),
+        busy_fullscreen: shell == Some(QUNS_BUSY),
+        cursor_captured: cursor_captured(),
+    };
     let exe = foreground_exe();
-    crate::classify_game(d3d, busy, exe.as_deref(), user_games)
+    crate::classify_game(state, exe.as_deref(), user_games)
+}
+
+/// Is the system cursor hidden, or confined to part of the desktop?
+fn cursor_captured() -> bool {
+    unsafe {
+        let mut ci = CURSORINFO {
+            cbSize: std::mem::size_of::<CURSORINFO>() as u32,
+            ..Default::default()
+        };
+        let hidden = GetCursorInfo(&mut ci).is_ok()
+            && (ci.flags.0 & CURSOR_SHOWING.0 == 0 || ci.hCursor.is_invalid());
+        let mut clip = RECT::default();
+        let vd = virtual_desktop();
+        let clipped = GetClipCursor(&mut clip).is_ok()
+            && (clip.left > vd.left
+                || clip.top > vd.top
+                || clip.right < vd.right
+                || clip.bottom < vd.bottom);
+        hidden || clipped
+    }
 }
 
 // ------------------------------------------------------------- MAC addresses
