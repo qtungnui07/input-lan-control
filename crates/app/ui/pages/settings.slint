@@ -1,0 +1,220 @@
+import { Theme, I18n } from "../theme.slint";
+import { App } from "../state.slint";
+import { PrimaryButton, SecondaryButton, Sticker, Toggle, Field, ProgressBar, SubHeading, Title, Body, Small, TextLink, HRule, VRule } from "../components.slint";
+
+component Section inherits Rectangle {
+    in property <string> title;
+    in property <color> fill: Theme.paper;
+    background: fill;
+    VerticalLayout {
+        padding: Theme.s5;
+        padding-top: Theme.s4;
+        padding-bottom: Theme.s4;
+        spacing: Theme.s3;
+        Title { text: root.title; }
+        @children
+    }
+}
+
+component Labeled inherits VerticalLayout {
+    in property <string> label;
+    spacing: Theme.s1;
+    Small { text: root.label; color: Theme.ink; }
+    @children
+}
+
+export component SettingsPage inherits Rectangle {
+    background: Theme.paper;
+    Flickable {
+        content-height: max(self.height, body.preferred-height);
+        body := VerticalLayout {
+            width: parent.width;
+            alignment: start;
+            HorizontalLayout {
+                // ------------------------------------------------ left column
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    preferred-width: 1px;
+                    alignment: start;
+                    Section {
+                        title: I18n.t("Chuyển máy", "Switching");
+                        Labeled {
+                            label: I18n.t("Chỉ chuyển qua cạnh màn hình khi giữ phím", "Only cross a screen edge while holding");
+                            HorizontalLayout {
+                                spacing: Theme.s2;
+                                for m in ["", "Ctrl", "Shift", "Alt"]: Rectangle {
+                                    width: choice.min-width;
+                                    height: choice.min-height;
+                                    choice := SecondaryButton {
+                                        compact: true;
+                                        width: parent.width;
+                                        text: m == "" ? I18n.t("Không cần", "None") : m;
+                                        shadow: Theme.yellow;
+                                        clicked => { App.set-require-mod = m; }
+                                    }
+                                    Rectangle {
+                                        visible: App.set-require-mod == m;
+                                        y: parent.height + Theme.s1;
+                                        height: Theme.rule-strong;
+                                        background: Theme.ink;
+                                    }
+                                }
+                                Rectangle { horizontal-stretch: 1; }
+                            }
+                        }
+                        Toggle {
+                            label: I18n.t("Đẩy vào cạnh 2 lần mới chuyển", "Push the edge twice to switch");
+                            checked <=> App.set-double-push;
+                        }
+                        Toggle {
+                            label: I18n.t("Không chuyển khi đang kéo-thả", "Never switch while dragging");
+                            checked <=> App.set-block-drag;
+                        }
+                    }
+                    HRule { }
+                    Section {
+                        title: I18n.t("Phím tắt", "Hotkeys");
+                        Labeled {
+                            label: I18n.t("Giữ + phím mũi tên để chuyển máy", "Hold + arrow key to switch");
+                            Field { text <=> App.set-switch-mods; placeholder: "Ctrl+Alt"; }
+                        }
+                        Labeled {
+                            label: I18n.t("Về máy này", "Back to this PC");
+                            Field { text <=> App.set-hotkey-home; placeholder: "Ctrl+Alt+Home"; }
+                        }
+                        Labeled {
+                            label: I18n.t("Bật/tắt game mode", "Toggle game mode");
+                            Field { text <=> App.set-hotkey-game; placeholder: "Ctrl+Alt+G"; }
+                        }
+                    }
+                    HRule { }
+                    Section {
+                        title: "Clipboard";
+                        Toggle {
+                            label: I18n.t("Đồng bộ clipboard (text, link, ảnh, file)", "Sync clipboard (text, links, images, files)");
+                            checked <=> App.set-clipboard;
+                        }
+                        Toggle {
+                            label: I18n.t("Cut ở máy này + dán ở máy kia = di chuyển", "Cut here + paste there = move");
+                            hint: I18n.t("Chỉ xóa file gốc sau khi máy kia đã nhận đủ và khớp checksum.", "Originals are deleted only after the other PC verified every checksum.");
+                            checked <=> App.set-cut-moves;
+                        }
+                        Labeled {
+                            label: I18n.t("Tự đồng bộ text/ảnh tối đa (MB)", "Auto-sync text/images up to (MB)");
+                            Field { text <=> App.set-max-mb; placeholder: "100"; }
+                        }
+                    }
+                }
+                VRule { }
+                // ----------------------------------------------- right column
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    preferred-width: 1px;
+                    alignment: start;
+                    Section {
+                        title: "Game mode";
+                        fill: Theme.pink;
+                        Toggle {
+                            label: I18n.t("Tự bật khi chạy game toàn màn hình", "Turn on for full-screen games");
+                            checked <=> App.set-game-auto;
+                        }
+                        Labeled {
+                            label: I18n.t("Danh sách game (tên file .exe, cách nhau bằng dấu phẩy)", "Game list (.exe names, comma separated)");
+                            Field { text <=> App.set-games; placeholder: "cs2.exe, valorant.exe"; }
+                        }
+                    }
+                    HRule { }
+                    Section {
+                        title: I18n.t("Tự đánh thức", "Auto wake");
+                        Toggle {
+                            label: I18n.t("Đẩy chuột về phía máy đang ngủ để đánh thức nó", "Push the cursor toward a sleeping PC to wake it");
+                            hint: I18n.t(
+                                "Cần máy kia còn điện, cắm dây LAN và bật Wake-on-LAN trong BIOS + Device Manager. Laptop chỉ dùng Wi-Fi thường không đánh thức được.",
+                                "The other PC must be powered, on a LAN cable, with Wake-on-LAN enabled in BIOS + Device Manager. Wi-Fi-only laptops usually cannot be woken.");
+                            checked <=> App.set-auto-wake;
+                        }
+                        HorizontalLayout {
+                            alignment: start;
+                            TextLink {
+                                text: I18n.t("Hướng dẫn bật Wake-on-LAN", "How to enable Wake-on-LAN");
+                                clicked => { App.open-wol-help(); }
+                            }
+                        }
+                    }
+                    HRule { }
+                    Section {
+                        title: I18n.t("Cập nhật", "Updates");
+                        Toggle {
+                            label: I18n.t("Tự kiểm tra bản mới mỗi ngày", "Check for updates daily");
+                            checked <=> App.set-auto-update;
+                        }
+                        HorizontalLayout {
+                            spacing: Theme.s3;
+                            alignment: start;
+                            SecondaryButton {
+                                compact: true;
+                                text: I18n.t("Kiểm tra ngay", "Check now");
+                                enabled: App.update-state != "checking" && App.update-state != "downloading";
+                                clicked => { App.check-update(); }
+                            }
+                            Small {
+                                text: I18n.t("Phiên bản ", "Version ") + App.app-version
+                                    + (App.update-message != "" ? "  ·  " + App.update-message : "");
+                                vertical-alignment: center;
+                                color: Theme.ink;
+                            }
+                        }
+                    }
+                    HRule { }
+                    Section {
+                        title: I18n.t("Hệ thống", "System");
+                        Labeled {
+                            label: I18n.t("Tên máy này", "This PC's name");
+                            Field { text <=> App.set-device-name; }
+                        }
+                        Toggle {
+                            label: I18n.t("Khởi động cùng Windows", "Start with Windows");
+                            checked <=> App.set-autostart;
+                        }
+                        Toggle {
+                            label: I18n.t("Chạy với quyền admin", "Run as administrator");
+                            hint: I18n.t("Cần để điều khiển cửa sổ đang chạy quyền admin.", "Needed to control windows that run as administrator.");
+                            checked <=> App.set-admin;
+                        }
+                        Toggle {
+                            label: "English";
+                            checked <=> App.set-english;
+                            toggled(v) => { App.language-changed(v); }
+                        }
+                        HorizontalLayout {
+                            alignment: start;
+                            TextLink {
+                                text: I18n.t("Mở thư mục log", "Open log folder");
+                                clicked => { App.open-logs(); }
+                            }
+                        }
+                    }
+                }
+            }
+            HRule { }
+            Rectangle {
+                background: Theme.yellow;
+                HorizontalLayout {
+                    padding: Theme.s4;
+                    padding-left: Theme.s5;
+                    spacing: Theme.s4;
+                    alignment: start;
+                    PrimaryButton {
+                        text: I18n.t("Lưu cài đặt", "Save settings");
+                        shadow: Theme.pink;
+                        clicked => { App.save-settings(); }
+                    }
+                    Body {
+                        text: App.settings-message;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+    }
+}

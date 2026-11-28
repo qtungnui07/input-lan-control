@@ -1,0 +1,163 @@
+import { Theme, I18n } from "../theme.slint";
+import { App, PeerRow } from "../state.slint";
+import { Sticker, SubHeading, Title, Body, Small, HRule, VRule } from "../components.slint";
+
+// Drag paired devices around this PC to say where their screens are.
+export component LayoutPage inherits Rectangle {
+    background: Theme.paper;
+    VerticalLayout {
+        Rectangle {
+            background: Theme.paper;
+            VerticalLayout {
+                padding: Theme.s5;
+                padding-bottom: Theme.s3;
+                spacing: Theme.s2;
+                SubHeading { text: I18n.t("Bố cục màn hình", "Screen layout"); }
+                Small {
+                    text: I18n.t(
+                        "Kéo máy kia sang trái, phải, trên hoặc dưới máy này. Chuột đi qua cạnh tương ứng sẽ sang máy đó. Thả vào giữa để bỏ khỏi bố cục.",
+                        "Drag the other PC to the left, right, top or bottom of this one. The cursor crosses that edge to reach it. Drop it in the middle to remove it.");
+                }
+            }
+        }
+        HRule { }
+        canvas := Rectangle {
+            background: Theme.muted;
+            vertical-stretch: 1;
+            property <length> tile-w: 200px;
+            property <length> tile-h: 120px;
+            property <length> gap: Theme.s4;
+            property <length> cx: self.width / 2;
+            property <length> cy: self.height / 2;
+
+            // drop zones
+            for z in [
+                { side: "left", label: I18n.t("Trái", "Left") },
+                { side: "right", label: I18n.t("Phải", "Right") },
+                { side: "top", label: I18n.t("Trên", "Top") },
+                { side: "bottom", label: I18n.t("Dưới", "Bottom") },
+            ]: Rectangle {
+                width: canvas.tile-w;
+                height: canvas.tile-h;
+                x: z.side == "left" ? canvas.cx - 1.5 * canvas.tile-w - canvas.gap
+                    : z.side == "right" ? canvas.cx + 0.5 * canvas.tile-w + canvas.gap
+                    : canvas.cx - canvas.tile-w / 2;
+                y: z.side == "top" ? canvas.cy - 1.5 * canvas.tile-h - canvas.gap
+                    : z.side == "bottom" ? canvas.cy + 0.5 * canvas.tile-h + canvas.gap
+                    : canvas.cy - canvas.tile-h / 2;
+                border-width: Theme.rule;
+                border-color: Theme.ink-soft;
+                border-radius: Theme.radius;
+                Small {
+                    text: z.label;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+
+            // this PC
+            Rectangle {
+                width: canvas.tile-w;
+                height: canvas.tile-h;
+                x: canvas.cx - self.width / 2;
+                y: canvas.cy - self.height / 2;
+                background: Theme.pink;
+                border-width: Theme.rule;
+                border-color: Theme.ink;
+                border-radius: Theme.radius;
+                VerticalLayout {
+                    alignment: center;
+                    spacing: Theme.s1;
+                    Title {
+                        text: App.device-name;
+                        horizontal-alignment: center;
+                    }
+                    Small {
+                        text: App.screen-w + " × " + App.screen-h;
+                        horizontal-alignment: center;
+                        color: Theme.ink;
+                    }
+                }
+            }
+
+            // paired devices (draggable)
+            for p[i] in App.paired-peers: tile := Rectangle {
+                property <length> dx;
+                property <length> dy;
+                property <bool> dragging: ta.pressed;
+                property <length> home-x: p.side == "left" ? canvas.cx - 1.5 * canvas.tile-w - canvas.gap
+                    : p.side == "right" ? canvas.cx + 0.5 * canvas.tile-w + canvas.gap
+                    : p.side == "none" ? Theme.s4 + i * (canvas.tile-w + Theme.s3)
+                    : canvas.cx - canvas.tile-w / 2;
+                property <length> home-y: p.side == "top" ? canvas.cy - 1.5 * canvas.tile-h - canvas.gap
+                    : p.side == "bottom" ? canvas.cy + 0.5 * canvas.tile-h + canvas.gap
+                    : p.side == "none" ? canvas.height - canvas.tile-h - Theme.s4
+                    : canvas.cy - canvas.tile-h / 2;
+                width: canvas.tile-w;
+                height: canvas.tile-h;
+                x: home-x + dx;
+                y: home-y + dy;
+                z: dragging ? 10 : 1;
+
+                Rectangle {
+                    x: Theme.shadow-offset;
+                    y: Theme.shadow-offset;
+                    width: parent.width;
+                    height: parent.height;
+                    background: Theme.ink;
+                    border-radius: Theme.radius;
+                    visible: tile.dragging || ta.has-hover;
+                }
+                Rectangle {
+                    background: Theme.yellow;
+                    border-width: Theme.rule;
+                    border-color: Theme.ink;
+                    border-radius: Theme.radius;
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: Theme.s1;
+                        padding: Theme.s2;
+                        Title {
+                            text: p.name;
+                            horizontal-alignment: center;
+                        }
+                        Small {
+                            text: p.status == "online" ? I18n.t("Đã kết nối", "Connected") : I18n.t("Ngoại tuyến", "Offline");
+                            horizontal-alignment: center;
+                            color: Theme.ink;
+                        }
+                    }
+                }
+                ta := TouchArea {
+                    mouse-cursor: self.pressed ? grabbing : grab;
+                    moved => {
+                        tile.dx += self.mouse-x - self.pressed-x;
+                        tile.dy += self.mouse-y - self.pressed-y;
+                    }
+                    pointer-event(e) => {
+                        if (e.kind == PointerEventKind.up) {
+                            // Which side of this PC did the tile land on?
+                            let mx = tile.x + tile.width / 2 - canvas.cx;
+                            let my = tile.y + tile.height / 2 - canvas.cy;
+                            let inside = abs(mx) < canvas.tile-w / 2 && abs(my) < canvas.tile-h / 2;
+                            let side = inside ? "none"
+                                : abs(mx) / canvas.tile-w > abs(my) / canvas.tile-h
+                                    ? (mx < 0 ? "left" : "right")
+                                    : (my < 0 ? "top" : "bottom");
+                            tile.dx = 0;
+                            tile.dy = 0;
+                            App.set-side(p.id, side);
+                        }
+                    }
+                }
+            }
+
+            if App.paired-count == 0: Body {
+                x: Theme.s5;
+                y: canvas.height - self.preferred-height - Theme.s5;
+                width: canvas.width - 2 * Theme.s5;
+                text: I18n.t("Ghép đôi một máy ở trang Thiết bị để bắt đầu.", "Pair a device on the Devices page to begin.");
+            }
+        }
+    }
+}

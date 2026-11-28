@@ -1,0 +1,178 @@
+import { Theme, I18n } from "../theme.slint";
+import { App } from "../state.slint";
+import { PrimaryButton, SecondaryButton, Sticker, Toggle, Blob, Heading, Title, Body, Small, HRule, VRule } from "../components.slint";
+
+component Feature inherits Rectangle {
+    in property <image> icon;
+    in property <string> title;
+    in property <string> text;
+    background: Theme.paper;
+    VerticalLayout {
+        padding: Theme.s5;
+        spacing: Theme.s3;
+        alignment: start;
+        HorizontalLayout {
+            Image {
+                source: root.icon;
+                width: Theme.icon;
+                height: Theme.icon;
+            }
+            Rectangle { horizontal-stretch: 1; }
+        }
+        Title { text: root.title; }
+        Body {
+            text: root.text;
+            color: Theme.ink-soft;
+        }
+        @children
+    }
+}
+
+export component HomePage inherits Rectangle {
+    background: Theme.paper;
+    VerticalLayout {
+        // --- hero: pink cell + yellow illustration cell -------------------
+        HorizontalLayout {
+            vertical-stretch: 3;
+            Rectangle {
+                background: Theme.pink;
+                horizontal-stretch: 1;
+                VerticalLayout {
+                    padding: Theme.s6;
+                    padding-top: Theme.s5;
+                    spacing: Theme.s4;
+                    alignment: center;
+                    HorizontalLayout {
+                        spacing: Theme.s2;
+                        alignment: start;
+                        Sticker {
+                            text: App.online-count > 0
+                                ? I18n.t("Đã kết nối " + App.online-count + " máy", App.online-count + " connected")
+                                : I18n.t("Chưa có máy nào kết nối", "No device connected");
+                            dot: App.online-count > 0 ? Theme.mint : Theme.red;
+                        }
+                        if App.game-mode: Sticker {
+                            text: "GAME MODE";
+                            dot: Theme.yellow;
+                        }
+                    }
+                    Heading {
+                        text: App.controlling != ""
+                            ? I18n.t("Đang điều khiển\n" + App.controlling, "Controlling\n" + App.controlling)
+                            : App.controlled-by != ""
+                                ? I18n.t(App.controlled-by + "\nđang điều khiển máy này", App.controlled-by + "\nis controlling this PC")
+                                : I18n.t("Một chuột.\nMọi máy.", "One mouse.\nEvery machine.");
+                    }
+                    Body {
+                        text: I18n.t(
+                            "Đẩy chuột qua cạnh màn hình để sang máy bên cạnh. Copy ở máy này, dán ở máy kia — kể cả file.",
+                            "Push the cursor past the screen edge to reach the next machine. Copy here, paste there — files too.");
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.s3;
+                        alignment: start;
+                        if App.controlling != "": PrimaryButton {
+                            text: I18n.t("Về máy này", "Back to this PC");
+                            clicked => { App.return-home(); }
+                        }
+                        if App.controlling == "" && App.paired-count == 0: PrimaryButton {
+                            text: I18n.t("Thêm thiết bị", "Add a device");
+                            clicked => { App.navigate(1); }
+                        }
+                        if App.controlling == "" && App.paired-count > 0: PrimaryButton {
+                            text: I18n.t("Sắp xếp màn hình", "Arrange screens");
+                            clicked => { App.navigate(2); }
+                        }
+                    }
+                }
+            }
+            VRule { }
+            Rectangle {
+                background: Theme.yellow;
+                horizontal-stretch: 1;
+                min-width: 320px;
+                Blob {
+                    width: min(parent.width, parent.height) * 0.78;
+                    height: self.width;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    color: Theme.pink;
+                }
+                Image {
+                    source: @image-url("../icons/monitor.svg");
+                    width: min(parent.width, parent.height) * 0.30;
+                    height: self.width;
+                    x: parent.width / 2 - self.width * 1.05;
+                    y: parent.height / 2 - self.height * 0.62;
+                }
+                Image {
+                    source: @image-url("../icons/laptop.svg");
+                    width: min(parent.width, parent.height) * 0.30;
+                    height: self.width;
+                    x: parent.width / 2 + self.width * 0.05;
+                    y: parent.height / 2 - self.height * 0.30;
+                }
+                Image {
+                    source: @image-url("../icons/mouse.svg");
+                    width: min(parent.width, parent.height) * 0.13;
+                    height: self.width;
+                    x: parent.width / 2 - self.width * 0.5;
+                    y: parent.height / 2 + self.height * 1.2;
+                }
+                Sticker {
+                    x: Theme.s4;
+                    y: parent.height - self.height - Theme.s4;
+                    text: App.device-name;
+                    dot: Theme.pink;
+                }
+                VerticalLayout {
+                    x: parent.width - self.preferred-width - Theme.s4;
+                    y: Theme.s4;
+                    spacing: Theme.s2;
+                    alignment: start;
+                    for p in App.paired-peers: Sticker {
+                        text: p.latency != "" ? p.name + " · " + p.latency : p.name;
+                        dot: p.status == "online" ? Theme.mint : p.status == "waking" ? Theme.yellow : Theme.red;
+                    }
+                }
+            }
+        }
+        HRule { }
+        // --- three feature cells -------------------------------------------
+        HorizontalLayout {
+            vertical-stretch: 2;
+            Feature {
+                horizontal-stretch: 1;
+                icon: @image-url("../icons/keyboard.svg");
+                title: I18n.t("Phím tắt", "Hotkeys");
+                text: I18n.t(
+                    App.set-switch-mods + " + ← → ↑ ↓ để chuyển máy.\n" + App.set-hotkey-home + " để về máy này.",
+                    App.set-switch-mods + " + arrows to switch.\n" + App.set-hotkey-home + " to come back.");
+            }
+            VRule { }
+            Feature {
+                horizontal-stretch: 1;
+                icon: @image-url("../icons/clipboard.svg");
+                title: I18n.t("Clipboard chung", "Shared clipboard");
+                text: App.last-clip != "" ? App.last-clip : I18n.t("Text, link, ảnh và file. File chỉ được tải khi bạn dán.", "Text, links, images and files. Files transfer only when you paste.");
+                Toggle {
+                    label: I18n.t("Đồng bộ clipboard", "Sync clipboard");
+                    checked: App.set-clipboard;
+                    toggled(v) => { App.toggle-clipboard(v); }
+                }
+            }
+            VRule { }
+            Feature {
+                horizontal-stretch: 1;
+                icon: @image-url("../icons/gamepad.svg");
+                title: "Game mode";
+                text: I18n.t("Khóa con trỏ, chuột tương đối, tạm dừng clipboard. " + App.set-hotkey-game + " để bật/tắt.", "Locks the cursor, relative mouse, pauses clipboard. " + App.set-hotkey-game + " to toggle.");
+                Toggle {
+                    label: App.game-mode ? I18n.t("Đang bật", "On") : I18n.t("Đang tắt", "Off");
+                    checked: App.game-mode;
+                    toggled(v) => { App.toggle-game(); }
+                }
+            }
+        }
+    }
+}

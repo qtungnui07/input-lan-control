@@ -1,0 +1,265 @@
+import "fonts/Inter-Regular.ttf";
+import "fonts/Inter-Medium.ttf";
+import "fonts/Inter-SemiBold.ttf";
+import "fonts/Inter-Bold.ttf";
+
+import { Theme, I18n } from "theme.slint";
+import { App, PeerRow, TransferRow } from "state.slint";
+import { PrimaryButton, SecondaryButton, NavLink, TextLink, Sticker, PinInput, Util, SubHeading, Heading, Title, Body, Small, HRule, VRule, ProgressBar } from "components.slint";
+import { HomePage } from "pages/home.slint";
+import { DevicesPage } from "pages/devices.slint";
+import { LayoutPage } from "pages/layout.slint";
+import { TransfersPage } from "pages/transfers.slint";
+import { SettingsPage } from "pages/settings.slint";
+
+export { Theme, I18n, App, PeerRow, TransferRow, Util }
+
+component NavBar inherits Rectangle {
+    height: Theme.nav-height;
+    background: Theme.paper;
+    HorizontalLayout {
+        padding-left: Theme.s5;
+        spacing: Theme.s5;
+        HorizontalLayout {
+            spacing: Theme.s2;
+            alignment: start;
+            VerticalLayout {
+                alignment: center;
+                Image {
+                    source: @image-url("icons/logo.svg");
+                    width: 28px;
+                    height: 28px;
+                }
+            }
+            Text {
+                text: "ShareDesk";
+                font-family: Theme.font;
+                font-size: Theme.h3;
+                font-weight: Theme.w-bold;
+                color: Theme.ink;
+                vertical-alignment: center;
+            }
+            TouchArea {
+                width: 0;
+            }
+        }
+        NavLink {
+            text: I18n.t("Trang chủ", "Home");
+            active: App.page == 0;
+            clicked => { App.navigate(0); }
+        }
+        NavLink {
+            text: I18n.t("Bố cục", "Layout");
+            active: App.page == 2;
+            clicked => { App.navigate(2); }
+        }
+        NavLink {
+            text: I18n.t("Chuyển file", "Transfers");
+            active: App.page == 3;
+            clicked => { App.navigate(3); }
+        }
+        NavLink {
+            text: I18n.t("Cài đặt", "Settings");
+            active: App.page == 4;
+            clicked => { App.navigate(4); }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        if App.game-mode: VerticalLayout {
+            alignment: center;
+            Sticker {
+                text: "GAME MODE";
+                dot: Theme.yellow;
+            }
+        }
+        block := Rectangle {
+            width: block-label.preferred-width + 2 * Theme.s5;
+            background: App.page == 1 ? Theme.pink : Theme.ink;
+            block-label := Text {
+                text: I18n.t("Thiết bị", "Devices") + (App.paired-count > 0 ? "  " + App.online-count + "/" + App.paired-count : "");
+                color: App.page == 1 ? Theme.ink : Theme.paper;
+                font-family: Theme.font;
+                font-size: Theme.body;
+                font-weight: Theme.w-medium;
+                vertical-alignment: center;
+                horizontal-alignment: center;
+            }
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => { App.navigate(1); }
+            }
+        }
+    }
+}
+
+component UpdateBanner inherits Rectangle {
+    background: Theme.yellow;
+    VerticalLayout {
+        HorizontalLayout {
+            padding: Theme.s3;
+            padding-left: Theme.s5;
+            padding-right: Theme.s5;
+            spacing: Theme.s4;
+            Text {
+                text: I18n.t("Có bản ", "Version ") + App.update-version + I18n.t("", " is available");
+                font-family: Theme.font;
+                font-size: Theme.body;
+                font-weight: Theme.w-semibold;
+                color: Theme.ink;
+                vertical-alignment: center;
+            }
+            if App.update-state == "downloading" || App.update-state == "installing": ProgressBar {
+                width: 220px;
+                value: App.update-progress;
+            }
+            if App.update-message != "": Small {
+                text: App.update-message;
+                color: Theme.ink;
+                vertical-alignment: center;
+            }
+            Rectangle { horizontal-stretch: 1; }
+            VerticalLayout {
+                alignment: center;
+                TextLink {
+                text: App.show-notes ? I18n.t("Ẩn thay đổi", "Hide changes") : I18n.t("Xem thay đổi", "See what's new");
+                clicked => { App.show-notes = !App.show-notes; }
+                }
+            }
+            PrimaryButton {
+                text: I18n.t("Cập nhật", "Update");
+                shadow: Theme.pink;
+                enabled: App.update-state != "downloading" && App.update-state != "installing";
+                clicked => { App.install-update(); }
+            }
+        }
+        if App.show-notes: VerticalLayout {
+            padding: Theme.s3;
+            padding-left: Theme.s5;
+            padding-right: Theme.s5;
+            padding-top: 0;
+            Body { text: App.update-notes; }
+        }
+    }
+}
+
+// Centered dialog with a hard shadow; the page behind is blocked.
+component Dialog inherits Rectangle {
+    in property <color> fill: Theme.paper;
+    TouchArea { }
+    Rectangle {
+        width: min(parent.width - 2 * Theme.s5, 520px);
+        height: inner.preferred-height;
+        x: (parent.width - self.width) / 2;
+        Rectangle {
+            x: Theme.shadow-offset * 2;
+            y: Theme.shadow-offset * 2;
+            background: Theme.ink;
+            border-radius: Theme.radius;
+        }
+        Rectangle {
+            background: fill;
+            border-width: Theme.rule;
+            border-color: Theme.ink;
+            border-radius: Theme.radius;
+            inner := VerticalLayout {
+                padding: Theme.s5;
+                spacing: Theme.s3;
+                @children
+            }
+        }
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "ShareDesk";
+    icon: @image-url("icons/logo.svg");
+    min-width: 960px;
+    min-height: 640px;
+    preferred-width: 1180px;
+    preferred-height: 760px;
+    background: Theme.paper;
+    default-font-family: Theme.font;
+
+    VerticalLayout {
+        NavBar { }
+        HRule { }
+        if App.update-available: VerticalLayout {
+            UpdateBanner { }
+            HRule { }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            if App.page == 0: HomePage { }
+            if App.page == 1: DevicesPage { }
+            if App.page == 2: LayoutPage { }
+            if App.page == 3: TransfersPage { }
+            if App.page == 4: SettingsPage { }
+        }
+    }
+
+    // The other device asked to pair: show our PIN.
+    if App.pin-show: Dialog {
+        fill: Theme.pink;
+        Small { text: I18n.t("GHÉP ĐÔI", "PAIRING"); color: Theme.ink; }
+        SubHeading { text: I18n.t("Nhập mã này trên " + App.pin-peer, "Enter this code on " + App.pin-peer); }
+        Text {
+            text: App.pin-code;
+            font-family: Theme.font;
+            font-size: Theme.h1 * 1.4;
+            font-weight: Theme.w-bold;
+            letter-spacing: 8px;
+            color: Theme.ink;
+        }
+        Body { text: I18n.t("Chỉ nhập nếu bạn đang ghép đôi với máy đó. Mã dùng một lần.", "Only enter it if you are pairing with that PC. The code works once."); }
+        HorizontalLayout {
+            alignment: start;
+            SecondaryButton {
+                text: I18n.t("Hủy", "Cancel");
+                clicked => { App.dismiss-pin(); }
+            }
+        }
+    }
+
+    // We asked to pair: type the PIN shown on the other device.
+    if App.pin-entry: Dialog {
+        Small { text: I18n.t("GHÉP ĐÔI", "PAIRING"); color: Theme.ink; }
+        SubHeading { text: I18n.t("Nhập mã PIN đang hiện trên " + App.pin-entry-peer, "Enter the PIN shown on " + App.pin-entry-peer); }
+        pin := PinInput {
+            complete(v) => { App.submit-pin(App.pin-entry-id, v); }
+        }
+        if App.pin-error != "": Body {
+            text: App.pin-error;
+            color: Theme.red;
+        }
+        HorizontalLayout {
+            spacing: Theme.s3;
+            alignment: start;
+            PrimaryButton {
+                text: App.pin-busy ? I18n.t("Đang kiểm tra…", "Checking…") : I18n.t("Ghép đôi", "Pair");
+                enabled: !App.pin-busy && pin.value.character-count == 6;
+                clicked => { App.submit-pin(App.pin-entry-id, pin.value); }
+            }
+            SecondaryButton {
+                text: I18n.t("Hủy", "Cancel");
+                clicked => { App.cancel-pin(App.pin-entry-id); }
+            }
+        }
+        init => { pin.focus-input(); }
+    }
+
+    if App.toast != "": Rectangle {
+        x: parent.width - self.width - Theme.s4;
+        y: parent.height - self.height - Theme.s4;
+        width: toast-text.preferred-width + 2 * Theme.s4;
+        height: toast-text.preferred-height + 2 * Theme.s3;
+        background: Theme.ink;
+        border-radius: Theme.radius;
+        toast-text := Text {
+            text: App.toast;
+            color: Theme.paper;
+            font-family: Theme.font;
+            font-size: Theme.body;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+}

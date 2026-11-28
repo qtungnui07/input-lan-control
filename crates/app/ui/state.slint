@@ -1,0 +1,116 @@
+// Shared UI state, filled from Rust.
+
+export struct PeerRow {
+    id: string,
+    name: string,
+    // "online" | "offline" | "waking" | "noresponse" | "new"
+    status: string,
+    paired: bool,
+    connected: bool,
+    latency: string,
+    // "left" | "right" | "top" | "bottom" | "none"
+    side: string,
+    version-note: string,
+    fingerprint: string,
+    address: string,
+    pairing: bool,
+    is-controlled: bool,
+}
+
+export struct TransferRow {
+    id: string,
+    title: string,
+    peer: string,
+    outgoing: bool,
+    progress: float,
+    amount: string,
+    speed: string,
+    // "running" | "done" | "failed" | "cancelled"
+    state: string,
+    error: string,
+}
+
+export global App {
+    in-out property <int> page: 0;
+
+    // this device
+    in property <string> device-name;
+    in property <string> fingerprint;
+    in property <string> address;
+    in property <string> app-version;
+    in property <int> screen-w: 1920;
+    in property <int> screen-h: 1080;
+
+    // live state
+    in property <string> controlling;
+    in property <string> controlled-by;
+    in property <bool> game-mode;
+    in property <[PeerRow]> paired-peers;
+    in property <[PeerRow]> nearby-peers;
+    in property <[TransferRow]> transfers;
+    in property <int> paired-count;
+    in property <int> online-count;
+    in property <string> last-clip;
+    in property <string> toast;
+
+    // updates
+    in property <bool> update-available;
+    in property <string> update-version;
+    in property <string> update-notes;
+    // "" | "checking" | "uptodate" | "downloading" | "installing" | "error" | "postponed"
+    in property <string> update-state;
+    in property <float> update-progress;
+    in property <string> update-message;
+    in-out property <bool> show-notes;
+
+    // pairing
+    in property <bool> pin-show;
+    in property <string> pin-code;
+    in property <string> pin-peer;
+    in property <bool> pin-entry;
+    in property <string> pin-entry-peer;
+    in property <string> pin-entry-id;
+    in property <string> pin-error;
+    in property <bool> pin-busy;
+
+    // settings (edited in place, saved with save-settings)
+    in-out property <bool> set-autostart;
+    in-out property <bool> set-admin;
+    in-out property <bool> set-clipboard;
+    in-out property <bool> set-cut-moves;
+    in-out property <string> set-max-mb;
+    in-out property <bool> set-game-auto;
+    in-out property <string> set-games;
+    in-out property <bool> set-auto-wake;
+    in-out property <bool> set-auto-update;
+    in-out property <bool> set-double-push;
+    in-out property <bool> set-block-drag;
+    // "" | "Ctrl" | "Shift" | "Alt"
+    in-out property <string> set-require-mod;
+    in-out property <string> set-switch-mods;
+    in-out property <string> set-hotkey-home;
+    in-out property <string> set-hotkey-game;
+    in-out property <string> set-device-name;
+    in-out property <bool> set-english;
+    in property <string> settings-message;
+
+    callback navigate(int);
+    callback pair(string);
+    callback submit-pin(string, string);
+    callback cancel-pin(string);
+    callback dismiss-pin();
+    callback forget(string);
+    callback set-side(string, string);
+    callback toggle-game();
+    callback return-home();
+    callback check-update();
+    callback install-update();
+    callback cancel-transfer(string);
+    callback clear-transfers();
+    callback save-settings();
+    callback language-changed(bool);
+    callback add-by-ip(string);
+    callback open-logs();
+    callback open-wol-help();
+    callback toggle-clipboard(bool);
+}

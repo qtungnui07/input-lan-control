@@ -1,0 +1,219 @@
+import { Theme, I18n } from "../theme.slint";
+import { App, PeerRow } from "../state.slint";
+import { PrimaryButton, SecondaryButton, Sticker, Field, Blob, SubHeading, Title, Body, Small, HRule, VRule } from "../components.slint";
+
+export component StatusSticker inherits Sticker {
+    in property <string> status;
+    text: status == "online" ? I18n.t("Đã kết nối", "Connected")
+        : status == "waking" ? I18n.t("Đang đánh thức…", "Waking up…")
+        : status == "noresponse" ? I18n.t("Không phản hồi", "No response")
+        : status == "new" ? I18n.t("Chưa ghép đôi", "Not paired")
+        : I18n.t("Ngoại tuyến", "Offline");
+    dot: status == "online" ? Theme.mint
+        : status == "waking" ? Theme.yellow
+        : status == "new" ? Theme.muted
+        : Theme.red;
+    fill: status == "waking" ? Theme.yellow : Theme.paper;
+}
+
+component PairedTile inherits Rectangle {
+    in property <PeerRow> peer;
+    background: Theme.paper;
+    VerticalLayout {
+        padding: Theme.s4;
+        padding-left: Theme.s5;
+        padding-right: Theme.s5;
+        spacing: Theme.s2;
+        HorizontalLayout {
+            spacing: Theme.s3;
+            Image {
+                source: @image-url("../icons/laptop.svg");
+                width: Theme.icon;
+                height: Theme.icon;
+            }
+            VerticalLayout {
+                spacing: Theme.s1;
+                alignment: center;
+                Title { text: peer.name; }
+                Small {
+                    text: (peer.address != "" ? peer.address : I18n.t("Chưa có địa chỉ", "No address yet"))
+                        + (peer.fingerprint != "" ? "  ·  " + peer.fingerprint : "");
+                }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            VerticalLayout {
+                alignment: center;
+                SecondaryButton {
+                    compact: true;
+                    text: I18n.t("Quên", "Forget");
+                    clicked => { App.forget(peer.id); }
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: Theme.s2;
+            alignment: start;
+            StatusSticker { status: peer.status; }
+            if peer.latency != "": Sticker {
+                text: peer.latency;
+                show-dot: false;
+            }
+            if peer.is-controlled: Sticker {
+                text: I18n.t("Đang điều khiển", "In control");
+                dot: Theme.pink;
+            }
+            if peer.side != "none": Sticker {
+                show-dot: false;
+                text: peer.side == "left" ? I18n.t("Bên trái", "Left")
+                    : peer.side == "right" ? I18n.t("Bên phải", "Right")
+                    : peer.side == "top" ? I18n.t("Phía trên", "Above")
+                    : I18n.t("Phía dưới", "Below");
+            }
+        }
+        if peer.version-note != "": Small {
+            text: peer.version-note;
+            color: Theme.red;
+        }
+    }
+}
+
+component NearbyTile inherits Rectangle {
+    in property <PeerRow> peer;
+    background: Theme.paper;
+    HorizontalLayout {
+        padding: Theme.s4;
+        padding-left: Theme.s5;
+        padding-right: Theme.s5;
+        spacing: Theme.s3;
+        Image {
+            source: @image-url("../icons/monitor.svg");
+            width: Theme.icon;
+            height: Theme.icon;
+        }
+        VerticalLayout {
+            spacing: Theme.s1;
+            alignment: center;
+            Title { text: peer.name; }
+            Small {
+                text: peer.version-note != "" ? peer.version-note : peer.address;
+                color: peer.version-note != "" ? Theme.red : Theme.ink-soft;
+            }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        VerticalLayout {
+            alignment: center;
+            PrimaryButton {
+            text: peer.pairing ? I18n.t("Đang chờ PIN…", "Waiting for PIN…") : I18n.t("Ghép đôi", "Pair");
+            enabled: peer.connected && !peer.pairing && peer.version-note == "";
+            clicked => { App.pair(peer.id); }
+            }
+        }
+    }
+}
+
+export component DevicesPage inherits Rectangle {
+    background: Theme.paper;
+    in-out property <string> ip;
+    HorizontalLayout {
+        // --- device lists -----------------------------------------------------
+        Flickable {
+            horizontal-stretch: 2;
+            content-height: max(self.height, list.preferred-height);
+            list := VerticalLayout {
+                width: parent.width;
+                alignment: start;
+                Rectangle {
+                    background: Theme.paper;
+                    VerticalLayout {
+                        padding: Theme.s5;
+                        padding-bottom: Theme.s3;
+                        SubHeading { text: I18n.t("Thiết bị của bạn", "Your devices"); }
+                    }
+                }
+                HRule { }
+                for p in App.paired-peers: VerticalLayout {
+                    PairedTile { peer: p; }
+                    HRule { }
+                }
+                if App.paired-count == 0: Rectangle {
+                    background: Theme.muted;
+                    VerticalLayout {
+                        padding: Theme.s5;
+                        Body {
+                            text: I18n.t(
+                                "Chưa ghép đôi máy nào. Cài ShareDesk trên máy kia, mở cùng mạng LAN, rồi bấm \"Ghép đôi\" ở danh sách bên dưới.",
+                                "No paired devices yet. Install ShareDesk on the other PC, join the same LAN, then press \"Pair\" below.");
+                        }
+                    }
+                }
+                if App.paired-count == 0: HRule { }
+                Rectangle {
+                    background: Theme.paper;
+                    VerticalLayout {
+                        padding: Theme.s5;
+                        padding-bottom: Theme.s3;
+                        SubHeading { text: I18n.t("Thiết bị gần đây", "Nearby devices"); }
+                        Small { text: I18n.t("Tự tìm trong mạng LAN. Máy chưa ghép đôi không thể điều khiển máy này.", "Found automatically on your LAN. Unpaired devices cannot control this PC."); }
+                    }
+                }
+                HRule { }
+                for p in App.nearby-peers: VerticalLayout {
+                    NearbyTile { peer: p; }
+                    HRule { }
+                }
+                if App.nearby-peers.length == 0: Rectangle {
+                    background: Theme.paper;
+                    VerticalLayout {
+                        padding: Theme.s5;
+                        Small { text: I18n.t("Đang tìm… Nếu không thấy máy kia, kiểm tra tường lửa hoặc thêm bằng địa chỉ IP.", "Searching… If the other PC does not appear, check the firewall or add it by IP."); }
+                    }
+                }
+            }
+        }
+        VRule { }
+        // --- this device ------------------------------------------------------
+        Rectangle {
+            background: Theme.yellow;
+            horizontal-stretch: 1;
+            min-width: 320px;
+            max-width: 420px;
+            VerticalLayout {
+                padding: Theme.s5;
+                spacing: Theme.s3;
+                alignment: start;
+                Small { text: I18n.t("MÁY NÀY", "THIS PC"); color: Theme.ink; }
+                SubHeading { text: App.device-name; }
+                HorizontalLayout {
+                    alignment: start;
+                    Sticker { text: App.fingerprint; dot: Theme.pink; }
+                }
+                Body { text: App.address; }
+                Rectangle { height: Theme.s3; }
+                Title { text: I18n.t("Thêm bằng IP", "Add by IP"); }
+                Small {
+                    text: I18n.t("Dùng khi mạng chặn tự tìm thiết bị.", "Use when the network blocks discovery.");
+                    color: Theme.ink;
+                }
+                Field {
+                    text <=> root.ip;
+                    placeholder: "192.168.1.20";
+                    accepted(v) => { App.add-by-ip(v); }
+                }
+                HorizontalLayout {
+                    alignment: start;
+                    SecondaryButton {
+                        text: I18n.t("Kết nối", "Connect");
+                        clicked => { App.add-by-ip(root.ip); }
+                    }
+                }
+                Rectangle { height: Theme.s3; }
+                Title { text: I18n.t("Ghép đôi thế nào?", "How pairing works"); }
+                Body {
+                    text: I18n.t(
+                        "1. Bấm \"Ghép đôi\" ở máy này.\n2. Máy kia hiện mã PIN 6 số.\n3. Nhập mã vào đây. Xong — lần sau tự kết nối.",
+                        "1. Press \"Pair\" here.\n2. The other PC shows a 6-digit PIN.\n3. Type it here. Done — it reconnects by itself next time.");
+                }
+            }
+        }
+    }
+}

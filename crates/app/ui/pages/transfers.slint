@@ -1,0 +1,112 @@
+import { Theme, I18n } from "../theme.slint";
+import { App, TransferRow } from "../state.slint";
+import { SecondaryButton, Sticker, ProgressBar, Blob, SubHeading, Title, Body, Small, HRule } from "../components.slint";
+
+component TransferTile inherits Rectangle {
+    in property <TransferRow> t;
+    background: Theme.paper;
+    HorizontalLayout {
+        padding: Theme.s4;
+        padding-left: Theme.s5;
+        padding-right: Theme.s5;
+        spacing: Theme.s4;
+        Image {
+            source: @image-url("../icons/file.svg");
+            width: Theme.icon;
+            height: Theme.icon;
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: Theme.s2;
+            alignment: center;
+            HorizontalLayout {
+                spacing: Theme.s2;
+                Title { text: t.title; horizontal-stretch: 1; }
+                Sticker {
+                    show-dot: t.state != "running";
+                    dot: t.state == "done" ? Theme.mint : Theme.red;
+                    text: t.state == "running" ? t.speed
+                        : t.state == "done" ? I18n.t("Xong", "Done")
+                        : t.state == "cancelled" ? I18n.t("Đã hủy", "Cancelled")
+                        : I18n.t("Lỗi", "Failed");
+                }
+            }
+            Small {
+                text: (t.outgoing ? I18n.t("Gửi tới ", "To ") : I18n.t("Nhận từ ", "From ")) + t.peer + "  ·  " + t.amount
+                    + (t.error != "" ? "  ·  " + t.error : "");
+            }
+            ProgressBar { value: t.progress; }
+        }
+        if t.state == "running": VerticalLayout {
+            alignment: center;
+            SecondaryButton {
+                compact: true;
+                text: I18n.t("Hủy", "Cancel");
+                clicked => { App.cancel-transfer(t.id); }
+            }
+        }
+    }
+}
+
+export component TransfersPage inherits Rectangle {
+    background: Theme.paper;
+    VerticalLayout {
+        Rectangle {
+            background: Theme.paper;
+            HorizontalLayout {
+                padding: Theme.s5;
+                padding-bottom: Theme.s3;
+                SubHeading {
+                    text: I18n.t("Chuyển file", "Transfers");
+                    horizontal-stretch: 1;
+                }
+                if App.transfers.length > 0: SecondaryButton {
+                    compact: true;
+                    text: I18n.t("Xóa mục đã xong", "Clear finished");
+                    clicked => { App.clear-transfers(); }
+                }
+            }
+        }
+        HRule { }
+        if App.transfers.length > 0: Flickable {
+            vertical-stretch: 1;
+            content-height: max(self.height, rows.preferred-height);
+            rows := VerticalLayout {
+                width: parent.width;
+                alignment: start;
+                for t in App.transfers: VerticalLayout {
+                    TransferTile { t: t; }
+                    HRule { }
+                }
+            }
+        }
+        if App.transfers.length == 0: Rectangle {
+            vertical-stretch: 1;
+            background: Theme.yellow;
+            Blob {
+                width: min(parent.width, parent.height) * 0.5;
+                height: self.width;
+                x: parent.width * 0.62 - self.width / 2;
+                color: Theme.pink;
+            }
+            Image {
+                source: @image-url("../icons/arrows.svg");
+                width: min(parent.width, parent.height) * 0.22;
+                height: self.width;
+                x: parent.width * 0.62 - self.width / 2;
+            }
+            VerticalLayout {
+                x: Theme.s6;
+                width: parent.width * 0.4;
+                alignment: center;
+                spacing: Theme.s3;
+                SubHeading { text: I18n.t("Chưa có gì đang chuyển", "Nothing transferring"); }
+                Body {
+                    text: I18n.t(
+                        "Copy hoặc cut file ở máy này, sang máy kia rồi Ctrl+V trong thư mục bất kỳ. Tiến trình hiện ở đây.",
+                        "Copy or cut files here, move to the other PC and press Ctrl+V in any folder. Progress shows up here.");
+                }
+            }
+        }
+    }
+}

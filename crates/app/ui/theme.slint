@@ -1,0 +1,69 @@
+// ShareDesk design tokens — see .claude/skills/design/SKILL.md.
+// Every color, size and spacing in the UI comes from here.
+
+export global Theme {
+    // color
+    out property <color> ink: #000000;
+    out property <color> paper: #FFFFFF;
+    out property <color> pink: #FF90E8;
+    out property <color> yellow: #FFC900;
+    out property <color> mint: #23A094;
+    out property <color> red: #DC341E;
+    out property <color> muted: #F4F4F0;
+    out property <color> ink-soft: #6B6B6B;
+
+    // type
+    out property <string> font: "Inter";
+    out property <length> h1: 44px;
+    out property <length> h2: 28px;
+    out property <length> h3: 20px;
+    out property <length> body: 16px;
+    out property <length> small: 13px;
+    out property <length> pin-digit: 28px;
+    out property <int> w-regular: 400;
+    out property <int> w-medium: 500;
+    out property <int> w-semibold: 600;
+    out property <int> w-bold: 700;
+
+    // shape
+    out property <length> rule: 1px;
+    out property <length> rule-strong: 2px;
+    out property <length> radius: 4px;
+    out property <length> pill: 999px;
+    out property <length> shadow-offset: 4px;
+    out property <length> lift: 2px;
+
+    // sizes
+    out property <length> nav-height: 56px;
+    out property <length> control-height: 44px;
+    out property <length> input-height: 48px;
+    out property <length> pin-box: 48px;
+    out property <length> icon: 48px;
+    out property <length> icon-small: 20px;
+    out property <length> dot: 10px;
+    out property <length> toggle-width: 48px;
+    out property <length> toggle-height: 26px;
+    out property <length> knob: 18px;
+    out property <length> progress-height: 14px;
+
+    // spacing (4px grid)
+    out property <length> s1: 4px;
+    out property <length> s2: 8px;
+    out property <length> s3: 16px;
+    out property <length> s4: 24px;
+    out property <length> s5: 40px;
+    out property <length> s6: 64px;
+
+    // motion (set to 0 in game mode)
+    in-out property <bool> animations: true;
+    out property <duration> hover-ms: animations ? 80ms : 0ms;
+    out property <duration> fade-ms: animations ? 120ms : 0ms;
+}
+
+// Vietnamese by default, English when `en` is set.
+export global I18n {
+    in-out property <bool> en: false;
+    public pure function t(vi: string, en-text: string) -> string {
+        return en ? en-text : vi;
+    }
+}
