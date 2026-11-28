@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  check:
+    name: fmt · clippy · tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: cargo fmt
+        run: cargo fmt --all -- --check
+      - name: cargo clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: cargo test (incl. 1 GiB two-node transfer)
+        env:
+          SHAREDESK_TEST_FILE_MB: "1024"
+        run: cargo test --workspace -- --test-threads 4
+
+  installer:
+    name: MSI · install/upgrade test
+    runs-on: windows-latest
+    needs: check
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Install 0.1.0 → upgrade 0.1.1 → downgrade blocked → uninstall
+        shell: pwsh
+        run: ./scripts/test-upgrade.ps1
+      - name: Build MSI for this commit
+        shell: pwsh
+        run: ./scripts/build-msi.ps1 -SkipCargo
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ShareDesk-msi
+          path: |
+            dist/ShareDesk-*-x64.msi
+            dist/ShareDesk-*-x64.msi.sha256
