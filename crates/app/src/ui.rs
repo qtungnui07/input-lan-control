@@ -311,6 +311,8 @@ pub fn on_event(w: &AppWindow, ctx: &Ctx, e: Event) {
             }
         }
         Event::GameMode(on) => {
+            app.set_game_mode(on);
+            w.global::<Theme>().set_animations(!on);
             toast(
                 w,
                 if on {

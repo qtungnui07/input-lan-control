@@ -206,6 +206,10 @@ export component Sticker inherits Rectangle {
 
 export component Toggle inherits Rectangle {
     in-out property <bool> checked;
+    // When the state lives in Rust (one-way `checked: App.x`), clicking must
+    // not assign `checked`: that would break the binding and the switch would
+    // stop following later changes (e.g. the game-mode hotkey).
+    in property <bool> controlled;
     in property <string> label;
     in property <string> hint;
     callback toggled(bool);
@@ -250,8 +254,12 @@ export component Toggle inherits Rectangle {
             TouchArea {
                 mouse-cursor: pointer;
                 clicked => {
-                    root.checked = !root.checked;
-                    root.toggled(root.checked);
+                    if root.controlled {
+                        root.toggled(!root.checked);
+                    } else {
+                        root.checked = !root.checked;
+                        root.toggled(root.checked);
+                    }
                 }
             }
         }

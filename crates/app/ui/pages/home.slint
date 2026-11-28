@@ -157,6 +157,7 @@ export component HomePage inherits Rectangle {
                 text: App.last-clip != "" ? App.last-clip : I18n.t("Text, link, ảnh và file. File chỉ được tải khi bạn dán.", "Text, links, images and files. Files transfer only when you paste.");
                 Toggle {
                     label: I18n.t("Đồng bộ clipboard", "Sync clipboard");
+                    controlled: true;
                     checked: App.set-clipboard;
                     toggled(v) => { App.toggle-clipboard(v); }
                 }
@@ -169,6 +170,7 @@ export component HomePage inherits Rectangle {
                 text: I18n.t("Khóa con trỏ, chuột tương đối, tạm dừng clipboard. " + App.set-hotkey-game + " để bật/tắt.", "Locks the cursor, relative mouse, pauses clipboard. " + App.set-hotkey-game + " to toggle.");
                 Toggle {
                     label: App.game-mode ? I18n.t("Đang bật", "On") : I18n.t("Đang tắt", "Off");
+                    controlled: true;
                     checked: App.game-mode;
                     toggled(v) => { App.toggle-game(); }
                 }
