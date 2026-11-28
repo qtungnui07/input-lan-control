@@ -19,12 +19,24 @@ pub enum MouseButton {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum InputEvent {
     /// Absolute position in the target's virtual-desktop pixels.
-    MouseAbs { x: i32, y: i32 },
+    MouseAbs {
+        x: i32,
+        y: i32,
+    },
     /// Relative motion (game mode).
-    MouseRel { dx: i32, dy: i32 },
-    Button { button: MouseButton, down: bool },
+    MouseRel {
+        dx: i32,
+        dy: i32,
+    },
+    Button {
+        button: MouseButton,
+        down: bool,
+    },
     /// Wheel delta in WHEEL_DELTA units (120 per notch).
-    Wheel { delta: i32, horizontal: bool },
+    Wheel {
+        delta: i32,
+        horizontal: bool,
+    },
     /// Keyboard event; replayed by scan code so the target's layout applies.
     Key {
         vk: u16,
@@ -38,9 +50,18 @@ pub enum InputEvent {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Captured {
     /// Cursor position the OS is about to apply (may lie past the screen edge).
-    MouseMove { x: i32, y: i32 },
-    Button { button: MouseButton, down: bool },
-    Wheel { delta: i32, horizontal: bool },
+    MouseMove {
+        x: i32,
+        y: i32,
+    },
+    Button {
+        button: MouseButton,
+        down: bool,
+    },
+    Wheel {
+        delta: i32,
+        horizontal: bool,
+    },
     Key {
         vk: u16,
         scan: u16,
@@ -66,6 +87,8 @@ pub trait InputSink: Send + Sync {
     fn set_lock_keys(&self, want: LockKeys);
     /// Current local lock-key state.
     fn lock_keys(&self) -> LockKeys;
+    /// Move the local cursor without generating input (controller parking).
+    fn warp_cursor(&self, _x: i32, _y: i32) {}
 }
 
 /// Sink that drops everything (headless / tests).

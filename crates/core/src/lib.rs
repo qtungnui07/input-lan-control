@@ -6,6 +6,7 @@
 pub mod clip;
 pub mod config;
 pub mod controller;
+pub mod engine;
 pub mod gamemode;
 pub mod hotkey;
 pub mod identity;
