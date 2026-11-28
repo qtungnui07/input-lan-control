@@ -300,6 +300,34 @@ async fn two_nodes_end_to_end() {
     })
     .await;
 
+    // Input latency: hook event on A → injected on B (loopback baseline).
+    let mut samples = Vec::new();
+    for i in 0..300 {
+        let before = b.sink.events.lock().len();
+        let started = std::time::Instant::now();
+        let dx = if i % 2 == 0 { 3 } else { -3 };
+        a.node.on_captured(Captured::MouseMove {
+            x: 960 + dx,
+            y: 540,
+        });
+        loop {
+            if b.sink.events.lock().len() > before {
+                break;
+            }
+            assert!(started.elapsed() < Duration::from_secs(2), "input lost");
+            tokio::task::yield_now().await;
+        }
+        samples.push(started.elapsed());
+    }
+    samples.sort();
+    let p50 = samples[samples.len() / 2];
+    let p95 = samples[samples.len() * 95 / 100];
+    eprintln!("input latency over loopback: p50 {p50:?}, p95 {p95:?}");
+    assert!(
+        p95 < Duration::from_millis(10),
+        "p95 input latency {p95:?} exceeds 10 ms"
+    );
+
     // Ctrl+Alt+Home returns control; B releases everything.
     a.node.on_captured(key(vk::LCONTROL, true));
     a.node.on_captured(key(vk::LMENU, true));
