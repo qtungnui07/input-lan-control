@@ -78,9 +78,9 @@ export global Theme {
     out property <duration> fade-ms: animations ? 120ms : 0ms;
 }
 
-// Vietnamese by default, English when `en` is set.
+// English by default, Vietnamese when `en` is false.
 export global I18n {
-    in-out property <bool> en: false;
+    in-out property <bool> en: true;
     public pure function t(vi: string, en-text: string) -> string {
         return en ? en-text : vi;
     }

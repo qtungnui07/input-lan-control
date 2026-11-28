@@ -1,152 +1,152 @@
-# GOAL — LAN Input Control (tên tạm: **ShareDesk**)
+# GOAL — LAN Input Control (working name: **ShareDesk**)
 
-## 1. Mục tiêu
+## 1. Goal
 
-Một ứng dụng desktop cài trên 2 (hoặc nhiều) máy Windows trong cùng mạng LAN, cho phép **dùng 1 bộ chuột + bàn phím điều khiển nhiều máy**: kéo chuột ra khỏi cạnh màn hình máy A thì con trỏ sang máy B, gõ phím sẽ gõ vào máy B. Kèm **clipboard dùng chung** (text, link, ảnh, **file**) — copy/cut ở máy này, paste ở máy kia.
+A desktop app installed on two (or more) Windows PCs on the same LAN that lets **one mouse + keyboard control several machines**: move the cursor off the edge of PC A's screen and it continues on PC B, and typing goes to PC B. Plus a **shared clipboard** (text, links, images, **files**) — copy/cut on one PC, paste on the other.
 
-- Ngôn ngữ: **Rust** toàn bộ (core + UI).
-- UI: phong cách **neo-brutalism** như ảnh mẫu (Chat.hi).
-- Đóng gói: **MSI bằng WiX**, hỗ trợ cài đè khi có phiên bản mới.
+- Language: **Rust** everywhere (core + UI).
+- UI: **neo-brutalism** style like the reference design.
+- Packaging: **MSI built with WiX**, installable over an older version when a new release ships.
 
-## 2. Phạm vi
+## 2. Scope
 
-**Trong phạm vi (v1):**
-- Windows 10 (bao gồm LTSC) và Windows 11, x64.
-- 2 máy trở lên trong cùng subnet LAN.
+**In scope (v1):**
+- Windows 10 (LTSC included) and Windows 11, x64.
+- Two or more PCs on the same LAN subnet.
 
-**Ngoài phạm vi (v1)** — kiến trúc vẫn để mở cho sau này:
+**Out of scope (v1)** — the architecture stays open for later:
 - macOS / Linux.
-- Điều khiển qua Internet (không cùng LAN).
-- Xem màn hình từ xa (không phải remote desktop — chỉ chia sẻ chuột, phím, clipboard).
+- Control over the Internet (not on the same LAN).
+- Remote screen viewing (this is not remote desktop — only mouse, keyboard and clipboard are shared).
 
-## 3. Chức năng
+## 3. Features
 
-### 3.1 Tự tìm và kết nối thiết bị
-- Tự phát hiện máy khác chạy app trong LAN bằng **mDNS/DNS-SD** (`_sharedesk._tcp`), có **UDP broadcast** làm phương án dự phòng.
-- Lần đầu ghép đôi: máy A hiện **mã PIN 6 số**, máy B nhập mã → hai bên trao đổi khóa công khai và lưu lại (trust on first use). Từ lần sau **tự kết nối lại**, không cần thao tác.
-- Máy chưa ghép đôi chỉ hiện trong danh sách "Thiết bị gần đây", **không được phép điều khiển**.
-- Tự kết nối lại khi rớt mạng, khi máy ngủ dậy hoặc khi đổi IP (DHCP).
+### 3.1 Discover and connect automatically
+- Find other PCs running the app with **mDNS/DNS-SD**, with **UDP broadcast** as a fallback.
+- First pairing: PC A shows a **6-digit PIN**, PC B enters it → both exchange public keys and remember them (trust on first use). Afterwards they **reconnect automatically** with no action needed.
+- Unpaired PCs only appear under "Nearby devices" and are **never allowed to control** this PC.
+- Reconnect after a network drop, after waking from sleep, or after an IP change (DHCP).
 
-### 3.2 Chia sẻ chuột / bàn phím
-- Chụp input bằng low-level hook (`WH_MOUSE_LL`, `WH_KEYBOARD_LL`), phát lại trên máy đích bằng `SendInput`.
-- **Chuyển máy qua cạnh màn hình**: màn hình ảo sắp xếp được trong UI (máy B nằm trái/phải/trên/dưới máy A); hỗ trợ nhiều màn hình mỗi máy và DPI khác nhau.
-- **Phím tắt chuyển máy** (mặc định `Ctrl+Alt+→/←`, đổi được) và **phím tắt thu chuột về máy chính** để không bao giờ bị "kẹt".
-- Chống chuyển nhầm: tùy chọn chỉ chuyển khi giữ phím modifier, hoặc khi đẩy chuột vào cạnh 2 lần, hoặc khóa khi đang kéo-thả.
-- Đồng bộ trạng thái phím: khi chuyển máy thì nhả hết phím đang giữ ở máy cũ (tránh kẹt Shift/Ctrl); đồng bộ trạng thái CapsLock/NumLock.
-- Hỗ trợ cuộn (dọc/ngang), nút chuột phụ (back/forward), phím media.
-- Độ trễ mục tiêu: **< 10 ms** trên LAN có dây, **< 30 ms** qua Wi-Fi (đo p95).
+### 3.2 Shared mouse / keyboard
+- Capture input with low-level hooks (`WH_MOUSE_LL`, `WH_KEYBOARD_LL`) and replay it on the target with `SendInput`.
+- **Switch machines through a screen edge**: arrange the virtual screens in the UI (PC B left/right/above/below PC A); support several monitors per PC and different DPI.
+- **Hotkeys to switch** (default `Ctrl+Alt+→/←`, configurable) and a **hotkey to bring the cursor home** so it can never get "stuck".
+- Avoid accidental switches: optionally only switch while holding a modifier, require pushing the edge twice, or block switching while dragging.
+- Keep key state consistent: release every held key on the old PC when switching (no stuck Shift/Ctrl); sync Caps Lock/Num Lock.
+- Support scrolling (vertical/horizontal), extra mouse buttons (back/forward) and media keys.
+- Target latency: **< 10 ms** on wired LAN, **< 30 ms** over Wi-Fi (p95).
 
-### 3.3 Clipboard và chuyển file
-- Đồng bộ clipboard hai chiều: **text, link, rich text/HTML, ảnh**.
-- **File và thư mục**: copy/cut ở máy A, chuyển sang máy B rồi `Ctrl+V` trong Explorer → file được dán vào thư mục đang mở.
-  - Dùng **delayed rendering** (`CFSTR_FILEDESCRIPTORW` + `CFSTR_FILECONTENTS`): chỉ truyền dữ liệu khi thật sự paste, không truyền trước.
-  - **Cut** = chuyển file xong, kiểm tra checksum, rồi mới xóa file gốc (có thể tắt trong cài đặt, mặc định *chỉ copy*, không xóa).
-- Có cửa sổ/thông báo tiến trình chuyển file: tốc độ, % hoàn thành, nút hủy. Hỗ trợ file > 4 GB và tiếp tục truyền khi bị ngắt giữa chừng.
-- Giới hạn kích thước tự động đồng bộ (mặc định 100 MB với ảnh/text lớn; file thì chỉ truyền khi paste).
+### 3.3 Clipboard and file transfer
+- Two-way clipboard sync: **text, links, rich text/HTML, images**.
+- **Files and folders**: copy/cut on PC A, move to PC B and press `Ctrl+V` in Explorer → the files are pasted into the open folder.
+  - Use **delayed rendering** (`CFSTR_FILEDESCRIPTORW` + `CFSTR_FILECONTENTS`): data is transferred only when actually pasted, never upfront.
+  - **Cut** = transfer, verify the checksum, then delete the original (can be turned off in settings; default is *copy only*, nothing deleted).
+- Transfer progress UI: speed, % done, cancel button. Support files > 4 GB and resume after an interruption.
+- Size limit for automatic sync (default 100 MB for large images/text; files only move when pasted).
 
-### 3.4 Bảo mật
-- Toàn bộ kết nối **mã hóa đầu-cuối** (TLS 1.3 qua `rustls`/QUIC với khóa đã ghép đôi, hoặc Noise protocol).
-- Không có server trung gian, không gửi dữ liệu ra Internet.
-- Có danh sách thiết bị tin cậy; thu hồi được (Forget device).
-- Không ghi phím gõ vào log.
+### 3.4 Security
+- Every connection **end-to-end encrypted** (TLS 1.3 over `rustls`/QUIC with the paired keys, or the Noise protocol).
+- No relay server, no data sent to the Internet.
+- Trusted device list; devices can be revoked (Forget device).
+- Keystrokes are never logged.
 
-### 3.5 Giao diện (Rust)
-- Framework: **Slint** (Rust thuần, native, binary nhỏ, không phụ thuộc WebView2 — quan trọng vì Windows LTSC thường không có WebView2).
-- Phong cách: **flat editorial / neo-brutalism nhẹ** — đặc tả đầy đủ trong skill [`.claude/skills/design/SKILL.md`](.claude/skills/design/SKILL.md), **bắt buộc đọc trước khi viết bất kỳ file `.slint` nào**. Tóm tắt:
-  - Bố cục chia ô bằng **đường kẻ đen 1px**, các khối màu phẳng đặc (hồng, vàng) đặt cạnh nhau, không gradient.
-  - Nút chính **đen đặc chữ trắng**, góc bo nhỏ; hover thì có bóng cứng lệch.
-  - Điểm nhấn: hình **blob** viền đen, **sticker/badge** dạng pill viền đen.
-  - Không dùng bóng mờ (blur), không gradient, không glassmorphism.
-- Màn hình:
-  1. **Trang chủ** — trạng thái kết nối, máy đang được điều khiển, độ trễ.
-  2. **Thiết bị** — danh sách máy tìm thấy, ghép đôi bằng PIN, quên thiết bị.
-  3. **Bố cục màn hình** — kéo-thả các màn hình để sắp xếp vị trí.
-  4. **Chuyển file** — các lượt chuyển đang chạy và lịch sử.
-  5. **Cài đặt** — phím tắt, clipboard, game mode (danh sách game), tự đánh thức, cập nhật tự động, khởi động cùng Windows, ngôn ngữ (VI/EN).
-- **Icon ở khay hệ thống** (system tray): menu nhanh, chạy nền khi đóng cửa sổ.
+### 3.5 UI (Rust)
+- Framework: **Slint** (pure Rust, native, small binary, no WebView2 dependency — important because Windows LTSC often lacks WebView2).
+- Style: **flat editorial / soft neo-brutalism**:
+  - Layout split into cells by **1px black rules**, solid flat color blocks (pink, yellow) side by side, no gradients.
+  - Primary buttons **solid black with white text**, small radius; hover shows a hard offset shadow.
+  - Accents: black-outlined **blob** shapes and black-outlined pill **stickers/badges**.
+  - No blurred shadows, no gradients, no glassmorphism.
+- Screens:
+  1. **Home** — connection status, which PC is being controlled, latency.
+  2. **Devices** — discovered PCs, PIN pairing, forget device.
+  3. **Screen layout** — drag screens around to arrange them.
+  4. **Transfers** — running transfers and history.
+  5. **Settings** — hotkeys, clipboard, game mode (game list), auto wake, automatic updates, start with Windows, language (EN/VI).
+- **System tray icon**: quick menu, keeps running in the background when the window is closed.
 
-### 3.6 Đánh thức máy từ xa (Wake-on-LAN)
-- Khi ghép đôi, lưu **địa chỉ MAC** của card mạng từng máy.
-- **Chỉ một cách kích hoạt**: tùy chọn "Tự đánh thức" trong Cài đặt (mặc định bật). Khi kéo chuột qua cạnh màn hình (hoặc dùng phím tắt chuyển máy) về phía máy đang ngủ → gửi magic packet (UDP broadcast cổng 9, lặp 3 lần, trên mọi card mạng), hiện sticker "Đang đánh thức…" và tự kết nối khi máy lên. Không có nút bấm thủ công, không tự đánh thức theo lịch hay sự kiện khác.
-- Máy đích phải **còn điện và còn cắm mạng**; máy mất mạng hoặc rút điện thì không đánh thức được — UI báo "Không phản hồi" sau 60 giây.
-- Trang **Kiểm tra WoL**: hướng dẫn bật WoL trong BIOS và Device Manager (`Wake on Magic Packet`), tắt *Fast Startup* nếu cần.
-- **Giới hạn ghi rõ trong UI**: chắc chắn hoạt động với máy cắm **dây LAN** ở trạng thái Sleep/Hibernate (và Shutdown nếu BIOS hỗ trợ). Laptop chỉ dùng **Wi-Fi** thường **không** đánh thức được (tùy phần cứng / Modern Standby).
+### 3.6 Remote wake (Wake-on-LAN)
+- Store the **MAC address** of each PC's network adapter when pairing.
+- **Only one trigger**: the "Auto wake" option in Settings (on by default). Pushing the cursor through a screen edge (or using the switch hotkey) toward a sleeping PC → send a magic packet (UDP broadcast port 9, repeated 3 times, on every adapter), show a "Waking up…" sticker and connect automatically once the PC is up. No manual button, no scheduled or event-based wake.
+- The target must **still have power and be connected to the network**; a PC that is offline or unplugged cannot be woken — the UI shows "No response" after 60 seconds.
+- A **Wake-on-LAN guide**: how to enable WoL in BIOS and Device Manager (`Wake on Magic Packet`), and turn off *Fast Startup* if needed.
+- **Limits stated in the UI**: reliably works for PCs on a **LAN cable** in Sleep/Hibernate (and Shutdown if the BIOS supports it). **Wi-Fi-only** laptops usually **cannot** be woken (depends on hardware / Modern Standby).
 
-### 3.7 Chế độ chơi game
-- Tự bật khi máy đang điều khiển chạy ứng dụng **toàn màn hình độc quyền** hoặc game nằm trong danh sách (người dùng thêm file `.exe`); có phím tắt bật/tắt thủ công (mặc định `Ctrl+Alt+G`).
-- Khi bật:
-  - **Khóa con trỏ** ở máy hiện tại: không chuyển máy khi chạm cạnh màn hình (chỉ chuyển bằng phím tắt).
-  - Gửi chuột **tương đối (raw input, `MOUSEEVENTF_MOVE` không absolute)** khi điều khiển máy kia, để game FPS xoay camera đúng.
-  - **Tạm dừng đồng bộ clipboard và chuyển file** để không chiếm băng thông/CPU.
-  - Ưu tiên luồng input (độ trễ thấp nhất), tắt hiệu ứng UI.
-- Hiển thị badge "GAME MODE" trên tray và trang chủ.
+### 3.7 Game mode
+- Turns on automatically when the controlling PC runs an **exclusive full-screen** app or a game from the list (the user adds `.exe` names); a hotkey toggles it manually (default `Ctrl+Alt+G`).
+- While on:
+  - **Lock the cursor** on the current PC: touching a screen edge does not switch (hotkeys only).
+  - Send **relative mouse motion (raw input, non-absolute `MOUSEEVENTF_MOVE`)** when controlling the other PC so FPS games turn the camera correctly.
+  - **Pause clipboard sync and file transfers** so they do not take bandwidth/CPU.
+  - Prioritize the input stream (lowest latency) and turn off UI animations.
+- Show a "GAME MODE" badge in the tray and on the home page.
 
-### 3.8 Tự kiểm tra và cập nhật phiên bản mới
-- Kiểm tra **GitHub Releases** khi khởi động và mỗi 24 giờ (tắt được trong Cài đặt); có nút "Kiểm tra ngay".
-- Có bản mới → sticker "Có bản x.y.z" trên trang chủ + thông báo tray, hiện changelog (lấy từ release notes).
-- Người dùng bấm "Cập nhật" → tải MSI ở nền (có tiến trình), **kiểm tra SHA-256** với file checksum đính kèm release → chạy `msiexec /i … /passive` → app tự mở lại sau khi cài xong. Không bao giờ tự cài khi chưa được đồng ý.
-- Không cập nhật khi đang ở game mode hoặc đang chuyển file (hoãn lại, nhắc sau).
-- Nhiều máy đã ghép đôi: máy nào cập nhật trước sẽ báo cho máy kia; nếu **khác phiên bản giao thức** thì hiện cảnh báo "Hãy cập nhật máy kia" thay vì kết nối lỗi im lặng.
+### 3.8 Check for and install new versions
+- Check **GitHub Releases** at startup and every 24 hours (can be turned off in Settings); a "Check now" button.
+- New version → "Version x.y.z" sticker on the home page + a tray notification, with the changelog (from the release notes).
+- The user clicks "Update" → download the MSI in the background (with progress), **verify its SHA-256** against the checksum file attached to the release → run `msiexec /i … /passive` → the app reopens after installing. Never install without the user's consent.
+- Do not update during game mode or a file transfer (postpone and remind later).
+- With several paired PCs: the first PC to update tells the others; when the **protocol versions differ**, show "Update the other PC" instead of failing to connect silently.
 
-### 3.9 Đóng gói và cài đặt (WiX)
-- Tạo MSI bằng **WiX Toolset** (`cargo-wix` hoặc WiX v4+ CLI).
-- **Cài đè / nâng cấp**: `UpgradeCode` cố định + `MajorUpgrade` → cài bản mới tự gỡ bản cũ, **giữ nguyên cấu hình và danh sách thiết bị đã ghép đôi** (lưu ở `%APPDATA%`). Chặn hạ cấp (downgrade) kèm thông báo rõ ràng.
-- Installer tự thêm **rule Windows Firewall** cho app (gỡ đi khi uninstall).
-- Tùy chọn khởi động cùng Windows, tạo shortcut Start Menu.
-- Phiên bản lấy từ `Cargo.toml` (semver) — một nguồn duy nhất.
+### 3.9 Packaging and installation (WiX)
+- Build the MSI with the **WiX Toolset** (`cargo-wix` or the WiX v4+ CLI).
+- **Install over / upgrade**: fixed `UpgradeCode` + `MajorUpgrade` → installing a new version removes the old one, **keeping settings and paired devices** (stored in `%APPDATA%`). Block downgrades with a clear message.
+- The installer adds a **Windows Firewall rule** for the app (removed on uninstall).
+- Start with Windows, Start Menu shortcut.
+- The version comes from `Cargo.toml` (semver) — a single source of truth.
 
-## 4. Kiến trúc đề xuất
+## 4. Proposed architecture
 
 ```
 crates/
-  core/        # giao thức, mã hóa, ghép đôi, state machine kết nối
+  core/        # protocol, crypto, pairing, connection state machine
   discovery/   # mDNS + UDP broadcast
-  input/       # hook + SendInput (Windows), trait trừu tượng để sau port OS khác
-  clipboard/   # đồng bộ clipboard + delayed rendering cho file
-  transfer/    # truyền file theo chunk, checksum, resume
-  app/         # binary: UI Slint + tray + wiring
-installer/     # file .wxs của WiX
+  input/       # hooks + SendInput (Windows), abstract traits for future ports
+  clipboard/   # clipboard sync + delayed rendering for files
+  transfer/    # chunked file transfer, checksum, resume
+  app/         # binary: Slint UI + tray + wiring
+installer/     # WiX .wxs files
 ```
 
 - Async runtime: `tokio`.
-- Kênh truyền: **QUIC (`quinn`)** — 1 stream ưu tiên cao cho input (độ trễ thấp), stream riêng cho clipboard/file để file lớn không làm chuột bị giật.
-- Cấu hình: TOML trong `%APPDATA%\ShareDesk\`.
-- Log: `tracing`, ghi file xoay vòng trong `%LOCALAPPDATA%\ShareDesk\logs\`.
+- Transport: **QUIC (`quinn`)** — one high-priority stream for input (low latency), separate streams for clipboard/files so large files never make the cursor stutter.
+- Config: TOML in `%APPDATA%\ShareDesk\`.
+- Logs: `tracing`, rotating files in `%LOCALAPPDATA%\ShareDesk\logs\`.
 
-## 5. Tiêu chí hoàn thành (Definition of Done)
+## 5. Definition of Done
 
-1. `cargo build --release` sạch; `cargo clippy -- -D warnings` và `cargo fmt --check` đều qua.
-2. Unit test cho giao thức, mã hóa/ghép đôi, chia chunk/checksum/resume, ánh xạ tọa độ giữa các màn hình/DPI.
-3. **Integration test chạy 2 instance trên cùng một máy** (cổng khác nhau, input được giả lập) kiểm tra: discovery → ghép đôi → gửi sự kiện input → đồng bộ clipboard text/ảnh → truyền file 1 GB có checksum khớp.
-4. Script build ra `ShareDesk-x.y.z-x64.msi`; kiểm thử: cài bản 0.1.0 → cài đè 0.1.1 → app chạy, cấu hình còn nguyên, chỉ 1 mục trong "Apps & features".
-5. GitHub Actions (Windows runner): build + test + đóng gói MSI, đính kèm MSI vào Release khi push tag `v*`.
-6. `README.md` có hướng dẫn cài đặt, ghép đôi, xử lý sự cố (firewall, quyền admin), và **checklist test thủ công trên 2 máy thật** (vì phần này agent không tự kiểm được).
-7. UI tuân theo skill design (`.claude/skills/design/SKILL.md`) ở mọi màn hình — mọi màu/cỡ chữ/khoảng cách lấy từ token trong `theme.slint`, không hard-code; có ảnh chụp màn hình từng trang trong `docs/screenshots/`.
-8. Unit test cho: tạo magic packet WoL đúng định dạng và chỉ gửi khi chuyển chuột về máy đang ngủ; logic game mode (khóa cạnh màn hình, chuyển chuột tương đối, tạm dừng clipboard); so sánh phiên bản + kiểm tra SHA-256 của updater (file sai checksum phải bị từ chối).
-9. CI release đính kèm `ShareDesk-x.y.z-x64.msi` **và** `ShareDesk-x.y.z-x64.msi.sha256` để updater dùng.
+1. `cargo build --release` is clean; `cargo clippy -- -D warnings` and `cargo fmt --check` pass.
+2. Unit tests for the protocol, crypto/pairing, chunking/checksum/resume, and coordinate mapping between monitors/DPI.
+3. **An integration test running two instances on one machine** (different ports, simulated input) covering: discovery → pairing → input events → text/image clipboard sync → a 1 GB file transfer with a matching checksum.
+4. A script builds `ShareDesk-x.y.z-x64.msi`; test: install 0.1.0 → install 0.1.1 over it → the app runs, settings are intact, a single entry in "Apps & features".
+5. GitHub Actions (Windows runner): build + test + MSI packaging, attaching the MSI to the Release when a `v*` tag is pushed.
+6. `README.md` covers installation, pairing, troubleshooting (firewall, admin rights) and a **manual test checklist on two real PCs** (the agent cannot check that part itself).
+7. Every screen follows the design guidelines — all colors/font sizes/spacing come from tokens in `theme.slint`, nothing hard-coded; screenshots of every page in `docs/screenshots/`.
+8. Unit tests for: the WoL magic packet format and that it is only sent when the cursor moves toward a sleeping PC; game-mode logic (edge lock, relative mouse, clipboard paused); version comparison + SHA-256 check in the updater (a file with a wrong checksum must be rejected).
+9. The CI release attaches `ShareDesk-x.y.z-x64.msi` **and** `ShareDesk-x.y.z-x64.msi.sha256` for the updater.
 
-## 6. Thứ tự làm (milestones)
+## 6. Milestones
 
-1. **M1 – Nền tảng**: workspace, giao thức, QUIC + mã hóa, discovery, ghép đôi PIN (chưa cần UI, chạy CLI).
-2. **M2 – Input**: hook, chuyển máy qua cạnh màn hình, phím tắt, nhả phím khi chuyển, **game mode**.
-3. **M3 – Clipboard**: text/link/HTML/ảnh.
-4. **M4 – File**: delayed rendering, truyền chunk, tiến trình, resume, cut.
-5. **M5 – UI Slint** theo skill design + tray + **Wake-on-LAN**.
-6. **M6 – Installer WiX** + nâng cấp + firewall + CI release + **auto-update**.
+1. **M1 – Foundation**: workspace, protocol, QUIC + crypto, discovery, PIN pairing (no UI yet, CLI).
+2. **M2 – Input**: hooks, switching through screen edges, hotkeys, releasing keys on switch, **game mode**.
+3. **M3 – Clipboard**: text/links/HTML/images.
+4. **M4 – Files**: delayed rendering, chunked transfer, progress, resume, cut.
+5. **M5 – Slint UI** following the design guidelines + tray + **Wake-on-LAN**.
+6. **M6 – WiX installer** + upgrades + firewall + CI release + **auto-update**.
 
-## 7. Giới hạn đã biết (ghi vào README)
+## 7. Known limitations (documented in the README)
 
-- App thường **không điều khiển được cửa sổ chạy quyền Admin** và màn hình UAC/khóa máy (giới hạn của Windows UIPI). Giải pháp: tùy chọn "Chạy với quyền admin"; còn hỗ trợ màn hình khóa thì cần chạy dạng Windows Service + ký số → để bản sau.
-- `Ctrl+Alt+Del` không giả lập được.
-- MSI chưa ký số sẽ bị SmartScreen cảnh báo.
+- The app usually **cannot control windows running as administrator** or the UAC/lock screen (Windows UIPI). Workaround: a "Run as administrator" option; supporting the lock screen needs a signed Windows Service → a later version.
+- `Ctrl+Alt+Del` cannot be simulated.
+- An unsigned MSI triggers a SmartScreen warning.
 
-## 8. Ý tưởng mở rộng (backlog, không thuộc v1)
+## 8. Ideas for later (backlog, not in v1)
 
-- **Kéo-thả file xuyên màn hình**: kéo file từ Explorer máy A qua cạnh màn hình, thả vào máy B.
-- **Lịch sử clipboard** dùng chung (Win+V riêng của app).
-- **Đồng bộ khóa/ngủ**: khóa máy A thì khóa luôn máy B.
-- **Hiển thị pin/CPU** của máy kia trên tray (tiện cho laptop).
-- **Chia sẻ âm thanh** (phát âm thanh máy B qua loa máy A).
-- **Port macOS/Linux** nhờ trait `input`/`clipboard` đã trừu tượng hóa.
-- **Gửi nhanh**: chuột phải file → "Gửi tới máy …".
-- **Chỉ báo vị trí con trỏ** (hiệu ứng nháy) khi vừa chuyển sang máy khác.
+- **Drag and drop files across screens**: drag a file from Explorer on PC A through the screen edge and drop it on PC B.
+- Shared **clipboard history** (the app's own Win+V).
+- **Sync lock/sleep**: locking PC A also locks PC B.
+- **Show battery/CPU** of the other PC in the tray (handy for laptops).
+- **Audio sharing** (play PC B's sound on PC A's speakers).
+- **macOS/Linux ports** thanks to the abstracted `input`/`clipboard` traits.
+- **Quick send**: right-click a file → "Send to …".
+- **Cursor locator** (a flash effect) right after switching to another PC.

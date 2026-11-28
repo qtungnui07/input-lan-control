@@ -57,8 +57,8 @@ impl Paths {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum Language {
-    #[default]
     Vi,
+    #[default]
     En,
 }
 
@@ -179,7 +179,7 @@ impl Default for AppConfig {
         Self {
             device_id: String::new(),
             device_name: String::new(),
-            language: Language::Vi,
+            language: Language::En,
             port: DEFAULT_PORT,
             layout: BTreeMap::new(),
             switching: SwitchingConfig::default(),

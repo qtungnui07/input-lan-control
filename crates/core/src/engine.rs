@@ -494,7 +494,7 @@ impl Node {
         self.s.emit(Event::PeersChanged);
     }
 
-    /// Remove a paired device ("Quên").
+    /// Remove a paired device ("Forget").
     pub fn forget(&self, peer: &str) -> anyhow::Result<()> {
         {
             let mut t = self.s.trust.write();
@@ -1676,7 +1676,7 @@ impl Shared {
         let top: Vec<&FileEntry> = files.iter().filter(|f| !f.rel_path.contains('/')).collect();
         match top.as_slice() {
             [one] => one.rel_path.clone(),
-            many => format!("{} mục", many.len()),
+            many => format!("{} items", many.len()),
         }
     }
 

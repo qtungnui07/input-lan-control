@@ -40,7 +40,7 @@ fn fill(w: &AppWindow) {
     app.set_online_count(1);
     app.set_paired_peers(ModelRc::new(VecModel::from(paired)));
     let mut old = peer("c", "SURFACE-GO", "new", false, "none", "");
-    old.version_note = "Máy kia dùng bản mới hơn — hãy cập nhật máy này.".into();
+    old.version_note = "The other PC runs a newer version — update this one.".into();
     app.set_nearby_peers(ModelRc::new(VecModel::from(vec![
         peer("d", "MACBOOK-WIN", "new", false, "none", ""),
         old,
@@ -77,10 +77,10 @@ fn fill(w: &AppWindow) {
             amount: "180 MB / 1.0 GB".into(),
             speed: "0 B/s".into(),
             state: "failed".into(),
-            error: "Lỗi: peer did not come back".into(),
+            error: "Error: peer did not come back".into(),
         },
     ])));
-    app.set_last_clip("Vừa nhận ảnh từ LAPTOP-NAM. Ctrl+V để dán.".into());
+    app.set_last_clip("Received an image from LAPTOP-NAM. Press Ctrl+V to paste.".into());
     app.set_set_switch_mods("Ctrl+Alt".into());
     app.set_set_hotkey_home("Ctrl+Alt+Home".into());
     app.set_set_hotkey_game("Ctrl+Alt+G".into());
@@ -93,7 +93,7 @@ fn fill(w: &AppWindow) {
     app.set_set_max_mb("100".into());
     app.set_set_games("cs2.exe, valorant.exe".into());
     app.set_set_device_name("DESKTOP-STUDIO".into());
-    app.set_update_message("Đang dùng bản mới nhất".into());
+    app.set_update_message("You're up to date".into());
 }
 
 /// Steps: (file name, setup).
@@ -110,6 +110,7 @@ pub fn screenshots(dir: PathBuf) -> anyhow::Result<()> {
             .into()
     });
     w.global::<Theme>().set_animations(false);
+    w.global::<I18n>().set_en(true);
     fill(&w);
     w.window().set_size(slint::PhysicalSize::new(1280, 800));
 
@@ -137,7 +138,7 @@ pub fn screenshots(dir: PathBuf) -> anyhow::Result<()> {
                 a.set_update_available(true);
                 a.set_update_message(SharedString::new());
                 a.set_update_version("0.2.0".into());
-                a.set_update_notes("- Truyền file nhanh hơn\n- Sửa lỗi phím Alt bị kẹt".into());
+                a.set_update_notes("- Faster file transfers\n- Fixed a stuck Alt key".into());
                 a.set_show_notes(true);
             }),
         ),
@@ -171,9 +172,9 @@ pub fn screenshots(dir: PathBuf) -> anyhow::Result<()> {
             }),
         ),
         (
-            "home-en",
+            "home-vi",
             Box::new(|w| {
-                w.global::<I18n>().set_en(true);
+                w.global::<I18n>().set_en(false);
                 w.global::<App>().set_page(0);
             }),
         ),
